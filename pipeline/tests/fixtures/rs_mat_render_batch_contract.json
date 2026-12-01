@@ -1,0 +1,78 @@
+{
+  "fixture_schema": "curriculos/rs-mat-render-batch-synthetic-fixture/1",
+  "note": "Synthetic contract fixture. Contains no PDF or derived image bytes; render receipt protocol /3.",
+  "expected_pages": [
+    191,
+    192,
+    193,
+    194,
+    195
+  ],
+  "dpi": 180,
+  "matrix": [
+    2.5,
+    0,
+    0,
+    2.5,
+    0,
+    0
+  ],
+  "matrix_derivation": "uniform scale dpi/72 on x and y; zero shear and translation",
+  "render_proof_schema": "curriculos/rs-mat-page-render-batch/3",
+  "retention_schema": "curriculos/rs-mat-render-retention/3",
+  "registration_schema": "curriculos/rs-mat-render-registration/3",
+  "initial_retention_path": "var/jobs/em-rs-mat-render-20261119-r1.retention-initial.json",
+  "pre_pdf_registration_order": [
+    "initial-retention-R0",
+    "operation-entry-E",
+    "immutable-registration-pinning-R0-and-E",
+    "lock-acquisition-and-revalidation",
+    "workcopy-pdf-open"
+  ],
+  "registration_keys_v3": [
+    "schema",
+    "run_id",
+    "initial_retention",
+    "operation_entry",
+    "registered_at"
+  ],
+  "matrix_is_provenance_sanity_only": true,
+  "pixels_and_density_are_not_curricular_acceptance": true,
+  "expected_renderer_keys_v3": [
+    "name",
+    "version",
+    "python_implementation",
+    "python_version",
+    "renderer_code",
+    "dpi",
+    "colorspace",
+    "alpha"
+  ],
+  "expected_proof_keys_v3": [
+    "schema",
+    "status",
+    "operation_entry",
+    "retention",
+    "event_journal",
+    "executor_approval",
+    "source_workcopy_proof",
+    "source",
+    "renderer",
+    "options",
+    "outputs"
+  ],
+  "expected_output_keys_v3": [
+    "page",
+    "path",
+    "sha256",
+    "bytes",
+    "width",
+    "height",
+    "rotation",
+    "page_rect_points",
+    "matrix",
+    "pHYs"
+  ],
+  "real_render_dispatch_requires_exact_confirmation": true,
+  "real_render_invoked_in_fixture_tests": false
+}

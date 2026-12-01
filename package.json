@@ -8,17 +8,21 @@
   },
   "scripts": {
     "dev": "next dev --hostname 0.0.0.0",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start --hostname 0.0.0.0",
     "typecheck": "tsc --noEmit",
     "test": "tsx scripts/test-all.ts",
     "db:migrate": "tsx scripts/migrate.ts",
+    "data:ingest": "sh scripts/data-ingest.sh",
     "data:import": "tsx scripts/import-data.ts",
     "worker": "tsx src/worker/main.ts",
     "mcp": "tsx scripts/mcp-stdio.ts",
     "admin:create": "tsx scripts/admin-create.ts",
     "admin:reset": "tsx scripts/admin-reset.ts",
     "release-check": "tsx scripts/release-check.ts",
+    "release-check:progressive": "tsx scripts/release-check.ts --profile progressive",
+    "release-check:em": "tsx scripts/release-check.ts --profile progressive-em",
+    "release-check:integral": "tsx scripts/release-check.ts --profile integral",
     "lint": "eslint src scripts tests"
   },
   "dependencies": {

@@ -1,0 +1,226 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Curriculos Abertos public MVP with one managed host and private release storage.
+Parameters:
+  VpcId:
+    Type: AWS::EC2::VPC::Id
+  SubnetId:
+    Type: AWS::EC2::Subnet::Id
+    Description: Public subnet with a default route to an Internet gateway.
+  HostedZoneId:
+    Type: AWS::Route53::HostedZone::Id
+  DomainName:
+    Type: String
+    Default: curriculos-abertos.fundacao1bi.com.br
+    AllowedPattern: '[a-z0-9-]+(\.[a-z0-9-]+)+'
+  InstanceType:
+    Type: String
+    Default: t3.large
+    AllowedValues: [t3.large, t3.xlarge, m6i.large, m6i.xlarge]
+  AmiId:
+    Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
+    Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Resources:
+  ReleaseStorage:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: {SSEAlgorithm: AES256}
+      OwnershipControls:
+        Rules: [{ObjectOwnership: BucketOwnerEnforced}]
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration: {Status: Enabled}
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireProductionBackups
+            Prefix: backups/production/
+            Status: Enabled
+            ExpirationInDays: 35
+            NoncurrentVersionExpiration: {NoncurrentDays: 7}
+            AbortIncompleteMultipartUpload: {DaysAfterInitiation: 7}
+      Tags: [{Key: Project, Value: curriculos-abertos}]
+  SecureStorage:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ReleaseStorage
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt ReleaseStorage.Arn, !Sub '${ReleaseStorage.Arn}/*']
+            Condition: {Bool: {'aws:SecureTransport': 'false'}}
+  HostRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ec2.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore'
+      Policies:
+        - PolicyName: Deployment
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: ['s3:GetObject', 's3:GetObjectVersion']
+                Resource: !Sub '${ReleaseStorage.Arn}/releases/*'
+              - Effect: Allow
+                Action: ['s3:PutObject', 's3:GetObject', 's3:AbortMultipartUpload']
+                Resource: !Sub '${ReleaseStorage.Arn}/backups/production/*'
+              - Effect: Allow
+                Action: ['cloudformation:DescribeStacks', 'cloudformation:DescribeStackResource']
+                Resource: !Ref AWS::StackId
+              - Effect: Allow
+                Action: route53:ChangeResourceRecordSets
+                Resource: !Sub 'arn:${AWS::Partition}:route53:::hostedzone/${HostedZoneId}'
+                Condition:
+                  'ForAllValues:StringEquals':
+                    'route53:ChangeResourceRecordSetsNormalizedRecordNames': [!Ref DomainName]
+                    'route53:ChangeResourceRecordSetsRecordTypes': [A]
+                    'route53:ChangeResourceRecordSetsActions': [UPSERT]
+  InstanceProfile:
+    Type: AWS::IAM::InstanceProfile
+    Properties: {Roles: [!Ref HostRole]}
+  WebSecurityGroup:
+    Type: AWS::EC2::SecurityGroup
+    Properties:
+      GroupDescription: Public HTTP and HTTPS for Curriculos Abertos
+      VpcId: !Ref VpcId
+      SecurityGroupIngress:
+        - {IpProtocol: tcp, FromPort: 80, ToPort: 80, CidrIp: 0.0.0.0/0}
+        - {IpProtocol: tcp, FromPort: 443, ToPort: 443, CidrIp: 0.0.0.0/0}
+      Tags: [{Key: Project, Value: curriculos-abertos}]
+  Host:
+    Type: AWS::EC2::Instance
+    Properties:
+      ImageId: !Ref AmiId
+      InstanceType: !Ref InstanceType
+      IamInstanceProfile: !Ref InstanceProfile
+      NetworkInterfaces:
+        - DeviceIndex: '0'
+          AssociatePublicIpAddress: true
+          GroupSet: [!Ref WebSecurityGroup]
+          SubnetId: !Ref SubnetId
+      MetadataOptions:
+        HttpTokens: required
+        HttpPutResponseHopLimit: 1
+        HttpEndpoint: enabled
+      BlockDeviceMappings:
+        - DeviceName: /dev/xvda
+          Ebs: {VolumeSize: 80, VolumeType: gp3, Encrypted: true, DeleteOnTermination: true}
+      Tags:
+        - {Key: Name, Value: curriculos-abertos-production}
+        - {Key: Project, Value: curriculos-abertos}
+        - {Key: DailySnapshot, Value: !Ref 'AWS::StackName'}
+      UserData: !Base64
+        Fn::Sub: |
+          #!/bin/bash
+          set -euo pipefail
+          dnf install -y docker
+          install -d -m 0755 /etc/docker /usr/local/lib/docker/cli-plugins
+          cat >/etc/docker/daemon.json <<'DOCKER'
+          {"log-driver":"json-file","log-opts":{"max-size":"10m","max-file":"3"}}
+          DOCKER
+          plugin() {
+            name="$1"; url="$2"; digest="$3"
+            file=$(mktemp)
+            curl -fsSL --retry 5 --retry-all-errors "$url" -o "$file"
+            echo "$digest  $file" | sha256sum -c -
+            install -m 0755 "$file" "/usr/local/lib/docker/cli-plugins/$name"
+            rm -f "$file"
+          }
+          plugin docker-compose https://github.com/docker/compose/releases/download/v2.39.4/docker-compose-linux-x86_64 7af95166a730b87e172d4fc9aefea8725d3c6c7327d59149267b452114ddb7d4
+          plugin docker-buildx https://github.com/docker/buildx/releases/download/v0.25.0/buildx-v0.25.0.linux-amd64 4104d79a791a8744c0b43fd5bd0a6172dff29040c5229946a1cdb2d27b0b5bfa
+          systemctl enable --now docker amazon-ssm-agent
+          docker compose version && docker buildx version
+          install -m 0755 /dev/null /usr/local/sbin/curriculos-sync-dns
+          cat >/usr/local/sbin/curriculos-sync-dns <<'DNS_SCRIPT'
+          #!/bin/bash
+          set -euo pipefail
+          export AWS_DEFAULT_REGION='${AWS::Region}'
+          stack='${AWS::StackId}'
+          domain='${DomainName}'
+          zone='${HostedZoneId}'
+          status=$(aws cloudformation describe-stacks --stack-name "$stack" --query 'Stacks[0].StackStatus' --output text)
+          case "$status" in CREATE_COMPLETE|UPDATE_COMPLETE|UPDATE_ROLLBACK_COMPLETE) ;; *) exit 0 ;; esac
+          token=$(curl -fsS -X PUT -H 'X-aws-ec2-metadata-token-ttl-seconds: 60' http://169.254.169.254/latest/api/token)
+          metadata() { curl -fsS -H "X-aws-ec2-metadata-token: $token" "http://169.254.169.254/latest/meta-data/$1"; }
+          owner=$(aws cloudformation describe-stack-resource --stack-name "$stack" --logical-resource-id Host --query 'StackResourceDetail.PhysicalResourceId' --output text)
+          test "$owner" = "$(metadata instance-id)" || exit 0
+          ip=$(metadata public-ipv4)
+          observed=$(getent ahostsv4 "$domain" | awk 'NR==1{print $1}' || true)
+          test "$ip" != "$observed" || exit 0
+          batch=$(printf '{"Changes":[{"Action":"UPSERT","ResourceRecordSet":{"Name":"%s","Type":"A","TTL":60,"ResourceRecords":[{"Value":"%s"}]}}]}' "$domain" "$ip")
+          aws route53 change-resource-record-sets --hosted-zone-id "$zone" --change-batch "$batch"
+          DNS_SCRIPT
+          cat >/etc/systemd/system/curriculos-dns.service <<'DNS_UNIT'
+          [Unit]
+          Description=Sync the production DNS A record with the active host
+          Wants=network-online.target
+          After=network-online.target
+          [Service]
+          Type=oneshot
+          ExecStart=/usr/local/sbin/curriculos-sync-dns
+          DNS_UNIT
+          cat >/etc/systemd/system/curriculos-dns.timer <<'DNS_TIMER'
+          [Unit]
+          Description=Check the public hostname after boot and IP changes
+          [Timer]
+          OnBootSec=90s
+          OnUnitActiveSec=10min
+          [Install]
+          WantedBy=timers.target
+          DNS_TIMER
+          systemctl daemon-reload
+          systemctl enable --now curriculos-dns.timer
+  PublicRecord:
+    Type: AWS::Route53::RecordSet
+    Properties:
+      HostedZoneId: !Ref HostedZoneId
+      Name: !Ref DomainName
+      Type: A
+      TTL: '60'
+      ResourceRecords: [!GetAtt Host.PublicIp]
+  SnapshotRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: dlm.amazonaws.com}
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/service-role/AWSDataLifecycleManagerServiceRole'
+  SnapshotPolicy:
+    Type: AWS::DLM::LifecyclePolicy
+    Properties:
+      Description: Seven daily snapshots of the production instance volumes
+      State: ENABLED
+      ExecutionRoleArn: !GetAtt SnapshotRole.Arn
+      PolicyDetails:
+        PolicyType: EBS_SNAPSHOT_MANAGEMENT
+        ResourceTypes: [INSTANCE]
+        TargetTags: [{Key: DailySnapshot, Value: !Ref 'AWS::StackName'}]
+        Schedules:
+          - Name: Daily
+            CopyTags: true
+            CreateRule: {Interval: 24, IntervalUnit: HOURS, Times: ['05:00']}
+            RetainRule: {Count: 7}
+Outputs:
+  InstanceId: {Value: !Ref Host}
+  ReleaseBucket: {Value: !Ref ReleaseStorage}
+  PublicIP: {Value: !GetAtt Host.PublicIp}

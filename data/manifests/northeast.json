@@ -12,7 +12,10 @@
     ],
     "components": [
       "O eu, o outro e o nós",
+      "Corpo, gestos e movimentos",
+      "Traços, sons, cores e formas",
       "Escuta, fala, pensamento e imaginação",
+      "Espaços, tempos, quantidades, relações e transformações",
       "Língua Portuguesa",
       "Arte",
       "Educação Física",
@@ -71,10 +74,13 @@
       "type": "automated_cover_and_index_inspection",
       "actor_type": "automated",
       "actor_id": "codex:data_northeast",
-      "method": "Leitura das páginas iniciais e identificação literal das entradas de sumário; conjunto ainda não reconciliado. Componentes não reconhecidos pela extração de texto permanecem pendentes.",
+      "method": "Inspeção automatizada de capa/sumário mais busca literal em todas as páginas físicas; cinco campos EI encontrados. Relatório: var/jobs/ce-eief-component-heading-scan-20261106-r1/component-heading-report.json (SHA-256 f915287ce8e0f78d3b45e031094bd29486210d5bc54666bf8bb3845d940ac7ee).",
       "components_observed": [
         "O eu, o outro e o nós",
+        "Corpo, gestos e movimentos",
+        "Traços, sons, cores e formas",
         "Escuta, fala, pensamento e imaginação",
+        "Espaços, tempos, quantidades, relações e transformações",
         "Língua Portuguesa",
         "Arte",
         "Educação Física",
@@ -86,7 +92,7 @@
         "Ensino Religioso"
       ],
       "status": "in_progress",
-      "stage_component_inventory_note": "Apenas nomes literais já observados em sumário/figuras das páginas inspecionadas, separados por etapa. Inventário em andamento; lista não é afirmação de inexistência de outras partes."
+      "stage_component_inventory_note": "Os cinco nomes EI listados foram encontrados literalmente na fonte; o inventário geral e a reconciliação de partes e unidades continuam pendentes. Esta lista não afirma inexistência de outras partes."
     },
     "mandatory": true,
     "inventory_status": "in_progress",
@@ -244,7 +250,10 @@
     "stage_component_inventory": {
       "EI": [
         "O eu, o outro e o nós",
-        "Escuta, fala, pensamento e imaginação"
+        "Corpo, gestos e movimentos",
+        "Traços, sons, cores e formas",
+        "Escuta, fala, pensamento e imaginação",
+        "Espaços, tempos, quantidades, relações e transformações"
       ],
       "EF": [
         "Língua Portuguesa",
@@ -1444,10 +1453,10 @@
       "Itinerários Formativos"
     ],
     "redistribution": "Direitos de terceiros: redistribuição do PDF não estabelecida; snapshot local privado para conferência e processamento.",
-    "collected_at": null,
-    "sha256": null,
-    "local_path": null,
-    "status": "unavailable",
+    "collected_at": "2026-10-29T18:38:10.355254+00:00",
+    "sha256": "d31b7a843ecef96921434877db1bf3955b6942a3125747b11059dc3765fe5db8",
+    "local_path": "data/raw/PB/pb-pcem.pdf",
+    "status": "acquired",
     "attempts": [
       {
         "time": "2026-10-28T03:27:49.287305+00:00",
@@ -1519,12 +1528,22 @@
         "final_url": "https://paraiba.pb.gov.br/arquivos/pdfs/PropostaCurriculardoEnsinoMdiodaParabaPCEMPB23.pdf/@@download/file/PropostaCurriculardoEnsinoMdiodaParabaPCEMPB23.pdf",
         "result": "error",
         "error": "AssertionError: Non-PDF prefix: b'<!DOCTYPE html>\\r'"
+      },
+      {
+        "at": "2026-10-29T18:38:10.355254+00:00",
+        "url": "https://paraiba.pb.gov.br/arquivos/pdfs/PropostaCurriculardoEnsinoMdiodaParabaPCEMPB23.pdf",
+        "method": "Arquivo fornecido pelo usuário (download humano pós-CAPTCHA); validação local de assinatura, páginas, bytes e SHA-256.",
+        "result": "file_validated",
+        "content_type": "application/pdf",
+        "bytes": 7918257,
+        "pdf_pages": 867,
+        "sha256": "d31b7a843ecef96921434877db1bf3955b6942a3125747b11059dc3765fe5db8"
       }
     ],
     "inventory_complete": false,
-    "reconciliation_status": "pending",
+    "reconciliation_status": "document_specific_adapter_bound_peer_pass_selective_refresh_pending_documentary_reconciliation_pending",
     "reviewer_type": "automated",
-    "error": "Original browser PDF renders867p and official file view declaresapplication/pdf7.6MB, but local acquisition remains blocked: normal Save panel disabled; ordinary GET of original and newly observed public download endpoint returnsHTML challenge. No bypass/session replay used. Edition and current normative application not confirmed.",
+    "error": null,
     "mandatory": true,
     "inventory_status": "in_progress",
     "allowed_redirect_hosts": [],
@@ -1554,7 +1573,246 @@
       "normal_download_result": "Save panel displayed disabled Save button in Downloads and raw/PB; downloadMedia waited for destination and timed out. No local artifact obtained.",
       "evidence": "docs/evidence/source-audit-northeast/pb-em-official-acquisition.json"
     },
-    "access_status": "browser_render_available_local_acquisition_pending"
+    "access_status": "browser_render_available_local_acquisition_pending",
+    "bytes": 7918257,
+    "pdf_pages": 867,
+    "acquisition_provenance": {
+      "method": "human_browser_download",
+      "actor_type": "human",
+      "detail": "Cópia obtida pelo próprio usuário no navegador a partir do portal oficial paraiba.pb.gov.br após resolver pessoalmente o desafio CAPTCHA, e entregue ao projeto. Nenhuma automação resolveu ou contornou o desafio.",
+      "corroboration": {
+        "official_view_declared": "application/pdf, 7.6MB, modificação 25/04/2023",
+        "observed": "application/pdf 1.5, 7.918.257 B (7,55 MiB), 867 páginas, CreationDate/ModDate 2023-04-25T09:29:56-03:00, sem criptografia; contagem igual à renderização prévia no navegador (867p)"
+      },
+      "limits": "Igualdade com o binário servido pelo portal não pode ser comprovada por hash independente, pois o GET anônimo retorna HTML. Edição, vigência e homologação permanecem não confirmadas."
+    },
+    "uncoded_items_path": "data/manifests/uncoded/pb-pcem-items.json",
+    "adapter_authority": {
+      "coded_learning_ranges": [
+        [
+          53,
+          58
+        ],
+        [
+          91,
+          106
+        ],
+        [
+          111,
+          122
+        ],
+        [
+          126,
+          134
+        ],
+        [
+          140,
+          154
+        ],
+        [
+          164,
+          179
+        ],
+        [
+          190,
+          211
+        ],
+        [
+          226,
+          233
+        ],
+        [
+          239,
+          252
+        ],
+        [
+          262,
+          269
+        ],
+        [
+          274,
+          279
+        ],
+        [
+          307,
+          310
+        ],
+        [
+          316,
+          328
+        ],
+        [
+          332,
+          346
+        ],
+        [
+          351,
+          373
+        ],
+        [
+          387,
+          392
+        ],
+        [
+          400,
+          408
+        ],
+        [
+          411,
+          415
+        ],
+        [
+          420,
+          422
+        ],
+        [
+          425,
+          427
+        ],
+        [
+          438,
+          765
+        ]
+      ],
+      "uncoded_page_sections_ranges": [
+        [
+          53,
+          58
+        ],
+        [
+          91,
+          106
+        ],
+        [
+          111,
+          122
+        ],
+        [
+          126,
+          134
+        ],
+        [
+          140,
+          154
+        ],
+        [
+          164,
+          179
+        ],
+        [
+          190,
+          211
+        ],
+        [
+          226,
+          233
+        ],
+        [
+          239,
+          252
+        ],
+        [
+          262,
+          269
+        ],
+        [
+          274,
+          279
+        ],
+        [
+          307,
+          310
+        ],
+        [
+          316,
+          328
+        ],
+        [
+          332,
+          346
+        ],
+        [
+          351,
+          373
+        ],
+        [
+          387,
+          392
+        ],
+        [
+          400,
+          408
+        ],
+        [
+          411,
+          415
+        ],
+        [
+          420,
+          422
+        ],
+        [
+          425,
+          427
+        ],
+        [
+          433,
+          765
+        ]
+      ]
+    },
+    "requires_document_specific_adapter": true,
+    "authoritative_adapter_verification": {
+      "actor_type": "automated",
+      "actor_id": "curriculos-abertos:pb-pcem-primary",
+      "sidecar_sha256": "c80a391d15199fbe0a713c53e847dd26b07dcb07e7432715eef6d9a889348557",
+      "record_count": 6750,
+      "parts": [
+        {
+          "path": "data/manifests/uncoded/pb-pcem-part-fgb-linguagens.json",
+          "sha256": "a8811501546a3e1dcba287ba17f8f141948f8171d0d1407de68ec352ead302b2",
+          "records": 2507
+        },
+        {
+          "path": "data/manifests/uncoded/pb-pcem-part-fgb-exatas-humanas.json",
+          "sha256": "4a35b7b5516f18a45b4005a639b9bc3ecdf52618d187140d48d3063603d3bbc2",
+          "records": 1625
+        },
+        {
+          "path": "data/manifests/uncoded/pb-pcem-part-if-linguagens.json",
+          "sha256": "86b411968771c9daea09595266068bf5f0c67e72986d42e3ab3d82395e235956",
+          "records": 959
+        },
+        {
+          "path": "data/manifests/uncoded/pb-pcem-part-if-integrados.json",
+          "sha256": "c4f61cc510fbe16d7febf4501a9546b59e77d3d9cc88a0a96720e1f03169819a",
+          "records": 1657
+        }
+      ],
+      "literal_ingestion_path_errors": 0,
+      "scope": "FGB component/area tables and itinerary tables 3.2–3.5 in authority ranges; Projeto de Vida, Eletivas, EPT and prose chapters remain generic page sections. Not whole-source reconciliation, not edition/vigência confirmation."
+    },
+    "adapter_peer_review": {
+      "actor_type": "automated",
+      "method": "Independent source-first census (codes, words, literal bbox re-extraction, segmentation, positions, hierarchy, kinds, range ends, duplication) without using adapter scripts to define the denominator",
+      "rounds": 4,
+      "final": "PASS",
+      "at": "2026-10-29T19:39:40.596002+00:00",
+      "reports": [
+        "docs/evidence/source-audit-pb-pcem/peer-report-round1.json",
+        "docs/evidence/source-audit-pb-pcem/peer-report-round4.json"
+      ],
+      "documented_residuals": [
+        "p370 Química: one objective unit holds two objectives joined mid-line (enantiômeros. Identificar)",
+        "p241 EF: codes cell without a ruling line spans two field rows; kept under the upper row as printed",
+        "p675/688/696: five habilidade text bboxes overlap a neighbour that starts mid-line; excerpts literal",
+        "EM13LP 8/1,6 (p94) kept literal with code null; EM13LP735, EM131MAT202, EM13CT301 kept literal with anomaly flags"
+      ],
+      "sidecar_sha256": "c80a391d15199fbe0a713c53e847dd26b07dcb07e7432715eef6d9a889348557",
+      "record_count": 6750,
+      "post_peer_additions": "p53 (literal prose blocks plus the Quadro 4 code example as mencao_codigo) and p91–93 Quadro 18 (18 LP habilidades with full text) added after peer round 4, replacing generic records truncated at line ends or at the comma; checked by the shared verifier and word-coverage proof."
+    },
+    "uncovered_scope": "Projeto de Vida (3.6), Eletivas (3.7), EPT (cap.4) and prose chapters outside authority ranges remain generic page sections; not structured."
   },
   {
     "id": "pe-curriculo-em-2021",
@@ -3082,6 +3340,18 @@
   {
     "id": "al-recal-ei-2019",
     "uf": "AL",
+    "critical_errors": [
+      {
+        "id": "al-ei-p86-age-column-code-conflict",
+        "status": "unresolved",
+        "source_sha256": "2725a4d1ec2f423bbc8770d41316dee27047bd61797324fc881e1025cbd2ec11",
+        "item_id": "ca:al-recal-ei-2019:0bbb065b800aa9172f5d",
+        "page": 86,
+        "description": "Código e texto EI02EO04 se repetem na coluna de crianças pequenas; a posição inferida do código conflita com o cabeçalho. Preservar a ambiguidade até adjudicação documental.",
+        "evidence": "docs/evidence/source-audit-al-ei-progressive-20261105/candidate-column-risk-20261105.json",
+        "evidence_sha256": "e179012f82eb3baa4b28ce4f3fb6748b98003ba86f23da01cfe901da2c958eef"
+      }
+    ],
     "title": "Referencial Curricular de Alagoas: Educação Infantil",
     "issuer": "Secretaria de Estado da Educação de Alagoas",
     "official_url": "https://joaquimgomes.al.gov.br/prefeitura/secretarias/educacao/",
@@ -4720,6 +4990,11 @@
       "EF"
     ],
     "components": [
+      "O eu, o outro e o nós",
+      "Corpo, gestos e movimentos",
+      "Traços, sons, cores e formas",
+      "Escuta, fala, pensamento e imaginação",
+      "Espaços, tempos, quantidades, relações e transformações",
       "Língua Portuguesa",
       "Arte",
       "Educação Física",
@@ -4762,8 +5037,13 @@
       "type": "automated_cover_and_index_inspection",
       "actor_type": "automated",
       "actor_id": "codex:data_northeast",
-      "method": "Leitura das páginas iniciais e identificação literal das entradas de sumário; conjunto ainda não reconciliado. Componentes não reconhecidos pela extração de texto permanecem pendentes.",
+      "method": "Inspeção automatizada de capa/sumário mais busca literal em todas as páginas físicas; cinco campos EI encontrados. Relatório: var/jobs/se-eief-component-heading-scan-20261106-r1/component-heading-report.json (SHA-256 74cf20edbdb2f39a08dea5c8802b51a8cdd3116742c7c96268929c6c1727e6f5).",
       "components_observed": [
+        "O eu, o outro e o nós",
+        "Corpo, gestos e movimentos",
+        "Traços, sons, cores e formas",
+        "Escuta, fala, pensamento e imaginação",
+        "Espaços, tempos, quantidades, relações e transformações",
         "Língua Portuguesa",
         "Arte",
         "Educação Física",
@@ -4775,7 +5055,7 @@
         "Ensino Religioso"
       ],
       "status": "in_progress",
-      "stage_component_inventory_note": "Apenas nomes literais já observados em sumário/figuras das páginas inspecionadas, separados por etapa. Inventário em andamento; lista não é afirmação de inexistência de outras partes."
+      "stage_component_inventory_note": "Os cinco nomes EI listados foram encontrados literalmente na fonte; o inventário geral e a reconciliação de partes e unidades continuam pendentes. Esta lista não afirma inexistência de outras partes."
     },
     "mandatory": true,
     "inventory_status": "in_progress",
@@ -4870,7 +5150,13 @@
     ],
     "non_curricular_code_pages_reason": "Páginas de figura/explicação da codificação e exemplos; preservadas como seções documentais, não duplicadas como aprendizagens.",
     "stage_component_inventory": {
-      "EI": [],
+      "EI": [
+        "O eu, o outro e o nós",
+        "Corpo, gestos e movimentos",
+        "Traços, sons, cores e formas",
+        "Escuta, fala, pensamento e imaginação",
+        "Espaços, tempos, quantidades, relações e transformações"
+      ],
       "EF": [
         "Língua Portuguesa",
         "Arte",
@@ -4946,6 +5232,724 @@
     "inventory_status": "in_progress",
     "allowed_redirect_hosts": [],
     "jurisdiction_scope": "Referencial estadual; não implica adoção universal pelas redes municipais.",
+    "progressive_census": [
+      {
+        "stage": "EM",
+        "component": "Ciências Humanas e Sociais Aplicadas",
+        "artifact_sha256": "91fb4796d01e14370b67d0ca11b7069438a4127ff9c13c068ed2a6f65c3cb69b",
+        "independent_of_extraction": true,
+        "method": "Independent full-row visual source census against existing page renders; per-occurrence table-cell locators form the unit partition.",
+        "reviewer": "/root/se_em_chsa_full_review",
+        "units": [
+          {
+            "label": "EM13CHS101 p150 table:0/row:3/cell:13",
+            "page_start": 150,
+            "page_end": 150,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:5c64923232521ef105d0"
+            ],
+            "evidence_page": 150,
+            "excerpt": "EM13CHS101"
+          },
+          {
+            "label": "EM13CHS102 p151 table:0/row:0/cell:2",
+            "page_start": 151,
+            "page_end": 151,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:07a8a5344ac2e74eaea3"
+            ],
+            "evidence_page": 151,
+            "excerpt": "EM13CHS102"
+          },
+          {
+            "label": "EM13CHS103 p152 table:0/row:0/cell:2",
+            "page_start": 152,
+            "page_end": 152,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:f465ca3175e9dd901348"
+            ],
+            "evidence_page": 152,
+            "excerpt": "EM13CHS103"
+          },
+          {
+            "label": "EM13CHS104 p153 table:0/row:0/cell:2",
+            "page_start": 153,
+            "page_end": 153,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:6dc22192b87d7d85989d"
+            ],
+            "evidence_page": 153,
+            "excerpt": "EM13CHS104"
+          },
+          {
+            "label": "EM13CHS105 p153 table:0/row:1/cell:2",
+            "page_start": 153,
+            "page_end": 153,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:0e2484a3bb27bc8ee2a1"
+            ],
+            "evidence_page": 153,
+            "excerpt": "EM13CHS105"
+          },
+          {
+            "label": "EM13CHS106 p154 table:0/row:0/cell:2",
+            "page_start": 154,
+            "page_end": 154,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:f6b4f6052d97efd603a3"
+            ],
+            "evidence_page": 154,
+            "excerpt": "EM13CHS106"
+          },
+          {
+            "label": "EM13CHS201 p155 table:0/row:0/cell:2",
+            "page_start": 155,
+            "page_end": 155,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:7136e1297e8b652e591b"
+            ],
+            "evidence_page": 155,
+            "excerpt": "EM13CHS201"
+          },
+          {
+            "label": "EM13CHS202 p156 table:0/row:0/cell:2",
+            "page_start": 156,
+            "page_end": 156,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:5aae8e8169bf438b374f"
+            ],
+            "evidence_page": 156,
+            "excerpt": "EM13CHS202"
+          },
+          {
+            "label": "EM13CHS203 p157 table:0/row:0/cell:2",
+            "page_start": 157,
+            "page_end": 157,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:c609efe936df6b7782ab"
+            ],
+            "evidence_page": 157,
+            "excerpt": "EM13CHS203"
+          },
+          {
+            "label": "EM13CHS204 p158 table:0/row:0/cell:2",
+            "page_start": 158,
+            "page_end": 158,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:6594f00ee72edfeef2db"
+            ],
+            "evidence_page": 158,
+            "excerpt": "EM13CHS204"
+          },
+          {
+            "label": "EM13CHS205 p160 table:0/row:0/cell:2",
+            "page_start": 160,
+            "page_end": 160,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:d7eab199e2824040b35c"
+            ],
+            "evidence_page": 160,
+            "excerpt": "EM13CHS205"
+          },
+          {
+            "label": "EM13CHS206 p160 table:0/row:1/cell:2",
+            "page_start": 160,
+            "page_end": 160,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:8b0a138c5ea73dfb8ccf"
+            ],
+            "evidence_page": 160,
+            "excerpt": "EM13CHS206"
+          },
+          {
+            "label": "EM13CHS301 p161 table:0/row:0/cell:2",
+            "page_start": 161,
+            "page_end": 161,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:141ac584ca2e8b8d2562"
+            ],
+            "evidence_page": 161,
+            "excerpt": "EM13CHS301"
+          },
+          {
+            "label": "EM13CHS302 p162 table:0/row:0/cell:2",
+            "page_start": 162,
+            "page_end": 162,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:5b5a338454d043b8f172"
+            ],
+            "evidence_page": 162,
+            "excerpt": "EM13CHS302"
+          },
+          {
+            "label": "EM13CHS303 p163 table:0/row:0/cell:2",
+            "page_start": 163,
+            "page_end": 163,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:aaa5533dacb2d514c083"
+            ],
+            "evidence_page": 163,
+            "excerpt": "EM13CHS303"
+          },
+          {
+            "label": "EM13CHS304 p163 table:0/row:1/cell:2",
+            "page_start": 163,
+            "page_end": 163,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:361c4c154452abcbbe6a"
+            ],
+            "evidence_page": 163,
+            "excerpt": "EM13CHS304"
+          },
+          {
+            "label": "EM13CHS305 p164 table:0/row:0/cell:2",
+            "page_start": 164,
+            "page_end": 164,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:1a4659f7dd7094212831"
+            ],
+            "evidence_page": 164,
+            "excerpt": "EM13CHS305"
+          },
+          {
+            "label": "EM13CHS306 p164 table:0/row:1/cell:2",
+            "page_start": 164,
+            "page_end": 164,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:5d052ab8d2370f441625"
+            ],
+            "evidence_page": 164,
+            "excerpt": "EM13CHS306"
+          },
+          {
+            "label": "EM13CHS401 p165 table:0/row:0/cell:2",
+            "page_start": 165,
+            "page_end": 165,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:ccfdac41d591fecaa558"
+            ],
+            "evidence_page": 165,
+            "excerpt": "EM13CHS401"
+          },
+          {
+            "label": "EM13CHS402 p166 table:0/row:0/cell:2",
+            "page_start": 166,
+            "page_end": 166,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:91083fde093b8ea3953d"
+            ],
+            "evidence_page": 166,
+            "excerpt": "EM13CHS402"
+          },
+          {
+            "label": "EM13CHS403 p167 table:0/row:0/cell:2",
+            "page_start": 167,
+            "page_end": 167,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:55a4202579e836dd6a5d"
+            ],
+            "evidence_page": 167,
+            "excerpt": "EM13CHS403"
+          },
+          {
+            "label": "EM13CHS404 p168 table:0/row:0/cell:2",
+            "page_start": 168,
+            "page_end": 168,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:3e4d1f948431ed1195b9"
+            ],
+            "evidence_page": 168,
+            "excerpt": "EM13CHS404"
+          },
+          {
+            "label": "EM13CHS501 p168 table:0/row:1/cell:2",
+            "page_start": 168,
+            "page_end": 168,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:67ad7f918103c214c5d4"
+            ],
+            "evidence_page": 168,
+            "excerpt": "EM13CHS501"
+          },
+          {
+            "label": "EM13CHS502 p169 table:0/row:0/cell:2",
+            "page_start": 169,
+            "page_end": 169,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:f71fc73fbf6614ce4b1a"
+            ],
+            "evidence_page": 169,
+            "excerpt": "EM13CHS502"
+          },
+          {
+            "label": "EM13CHS503 p170 table:0/row:0/cell:2",
+            "page_start": 170,
+            "page_end": 170,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:9787add80a5c34dd54b8"
+            ],
+            "evidence_page": 170,
+            "excerpt": "EM13CHS503"
+          },
+          {
+            "label": "EM13CHS504 p171 table:0/row:0/cell:2",
+            "page_start": 171,
+            "page_end": 171,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:1b1069a99e3636a67068"
+            ],
+            "evidence_page": 171,
+            "excerpt": "EM13CHS504"
+          },
+          {
+            "label": "EM13CHS601 p172 table:0/row:0/cell:2",
+            "page_start": 172,
+            "page_end": 172,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:f7de284ee1158c181289"
+            ],
+            "evidence_page": 172,
+            "excerpt": "EM13CHS601"
+          },
+          {
+            "label": "EM13CHS602 p173 table:0/row:0/cell:2",
+            "page_start": 173,
+            "page_end": 173,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:3870fa1a10c75f4b6b07"
+            ],
+            "evidence_page": 173,
+            "excerpt": "EM13CHS602"
+          },
+          {
+            "label": "EM13CHS603 p174 table:0/row:0/cell:2",
+            "page_start": 174,
+            "page_end": 174,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:c3493a89a2210ee70020"
+            ],
+            "evidence_page": 174,
+            "excerpt": "EM13CHS603"
+          },
+          {
+            "label": "EM13CHS604 p175 table:0/row:1/cell:2",
+            "page_start": 175,
+            "page_end": 175,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:fb889f620cdc676b8832"
+            ],
+            "evidence_page": 175,
+            "excerpt": "EM13CHS604"
+          },
+          {
+            "label": "EM13CHS605 p176 table:0/row:0/cell:2",
+            "page_start": 176,
+            "page_end": 176,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:51640eb902f7609f94b1"
+            ],
+            "evidence_page": 176,
+            "excerpt": "EM13CHS605"
+          },
+          {
+            "label": "EM13CHS606 p176 table:0/row:1/cell:2",
+            "page_start": 176,
+            "page_end": 176,
+            "stratum": "EM:Ciências Humanas e Sociais Aplicadas:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:f7f333468ae82121d379"
+            ],
+            "evidence_page": 176,
+            "excerpt": "EM13CHS606"
+          }
+        ]
+      },
+      {
+        "stage": "EM",
+        "component": "Ciências da Natureza e suas Tecnologias",
+        "artifact_sha256": "91fb4796d01e14370b67d0ca11b7069438a4127ff9c13c068ed2a6f65c3cb69b",
+        "independent_of_extraction": true,
+        "method": "Independent full-row visual source census against existing page renders; per-occurrence table-cell locators form the unit partition.",
+        "reviewer": "/root/se_em_cn_full_review",
+        "units": [
+          {
+            "label": "EM13CNT101 p111 table:0/row:3/cell:14",
+            "page_start": 111,
+            "page_end": 111,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:51338ce7a5757ca10159"
+            ],
+            "evidence_page": 111,
+            "excerpt": "EM13CNT101"
+          },
+          {
+            "label": "EM13CNT102 p112 table:0/row:0/cell:2",
+            "page_start": 112,
+            "page_end": 112,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:07430420bfd8e1955370"
+            ],
+            "evidence_page": 112,
+            "excerpt": "EM13CNT102"
+          },
+          {
+            "label": "EM13CNT103 p112 table:0/row:1/cell:2",
+            "page_start": 112,
+            "page_end": 112,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:5315e69f974df0efbec4"
+            ],
+            "evidence_page": 112,
+            "excerpt": "EM13CNT103"
+          },
+          {
+            "label": "EM13CNT104 p113 table:0/row:0/cell:2",
+            "page_start": 113,
+            "page_end": 113,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:2bd1edf6681f3c6570f3"
+            ],
+            "evidence_page": 113,
+            "excerpt": "EM13CNT104"
+          },
+          {
+            "label": "EM13CNT105 p113 table:0/row:1/cell:2",
+            "page_start": 113,
+            "page_end": 113,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:f7002b5adebb74e32f95"
+            ],
+            "evidence_page": 113,
+            "excerpt": "EM13CNT105"
+          },
+          {
+            "label": "EM13CNT106 p114 table:0/row:0/cell:2",
+            "page_start": 114,
+            "page_end": 114,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:b45b3b3584604ae93c2d"
+            ],
+            "evidence_page": 114,
+            "excerpt": "EM13CNT106"
+          },
+          {
+            "label": "EM13CNT107 p115 table:0/row:0/cell:2",
+            "page_start": 115,
+            "page_end": 115,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:06500dc7a5aa8f3521a8"
+            ],
+            "evidence_page": 115,
+            "excerpt": "EM13CNT107"
+          },
+          {
+            "label": "EM13CNT201 p115 table:0/row:1/cell:2",
+            "page_start": 115,
+            "page_end": 115,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:10e358d6dab2787fd907"
+            ],
+            "evidence_page": 115,
+            "excerpt": "EM13CNT201"
+          },
+          {
+            "label": "EM13CNT202 p116 table:0/row:0/cell:2",
+            "page_start": 116,
+            "page_end": 116,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:ad4101349a2a6d89271f"
+            ],
+            "evidence_page": 116,
+            "excerpt": "EM13CNT202"
+          },
+          {
+            "label": "EM13CNT203 p116 table:0/row:1/cell:2",
+            "page_start": 116,
+            "page_end": 116,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:774664a1ca8962bb1a64"
+            ],
+            "evidence_page": 116,
+            "excerpt": "EM13CNT203"
+          },
+          {
+            "label": "EM13CNT204 p117 table:0/row:0/cell:2",
+            "page_start": 117,
+            "page_end": 117,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:94d4c5f2ee44f2210a12"
+            ],
+            "evidence_page": 117,
+            "excerpt": "EM13CNT204"
+          },
+          {
+            "label": "EM13CNT205 p117 table:0/row:1/cell:2",
+            "page_start": 117,
+            "page_end": 117,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:371527ee35cbd1e83684"
+            ],
+            "evidence_page": 117,
+            "excerpt": "EM13CNT205"
+          },
+          {
+            "label": "EM13CNT206 p118 table:0/row:0/cell:2",
+            "page_start": 118,
+            "page_end": 118,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:2bcf5ccdca6991349727"
+            ],
+            "evidence_page": 118,
+            "excerpt": "EM13CNT206"
+          },
+          {
+            "label": "EM13CNT207 p118 table:0/row:1/cell:2",
+            "page_start": 118,
+            "page_end": 118,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:e8186b68e4b397fdc8db"
+            ],
+            "evidence_page": 118,
+            "excerpt": "EM13CNT207"
+          },
+          {
+            "label": "EM13CNT208 p119 table:0/row:0/cell:2",
+            "page_start": 119,
+            "page_end": 119,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:bd20459a15c7e4c6461a"
+            ],
+            "evidence_page": 119,
+            "excerpt": "EM13CNT208"
+          },
+          {
+            "label": "EM13CNT209 p119 table:0/row:1/cell:2",
+            "page_start": 119,
+            "page_end": 119,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:60e069506d807f4706b0"
+            ],
+            "evidence_page": 119,
+            "excerpt": "EM13CNT209"
+          },
+          {
+            "label": "EM13CNT301 p120 table:0/row:0/cell:2",
+            "page_start": 120,
+            "page_end": 120,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:78092b1d70320febd802"
+            ],
+            "evidence_page": 120,
+            "excerpt": "EM13CNT301"
+          },
+          {
+            "label": "EM13CNT302 p121 table:0/row:0/cell:2",
+            "page_start": 121,
+            "page_end": 121,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:b392367483e55961f3c1"
+            ],
+            "evidence_page": 121,
+            "excerpt": "EM13CNT302"
+          },
+          {
+            "label": "EM13CNT303 p122 table:0/row:0/cell:2",
+            "page_start": 122,
+            "page_end": 122,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:7cd2c0f66c033ed69225"
+            ],
+            "evidence_page": 122,
+            "excerpt": "EM13CNT303"
+          },
+          {
+            "label": "EM13CNT304 p122 table:0/row:1/cell:2",
+            "page_start": 122,
+            "page_end": 122,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:6de89f9c434818358a97"
+            ],
+            "evidence_page": 122,
+            "excerpt": "EM13CNT304"
+          },
+          {
+            "label": "EM13CNT305 p123 table:0/row:0/cell:2",
+            "page_start": 123,
+            "page_end": 123,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:ea782be76a0f5c18bcbd"
+            ],
+            "evidence_page": 123,
+            "excerpt": "EM13CNT305"
+          },
+          {
+            "label": "EM13CNT306 p123 table:0/row:1/cell:2",
+            "page_start": 123,
+            "page_end": 123,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:c4158319577c1a964cc8"
+            ],
+            "evidence_page": 123,
+            "excerpt": "EM13CNT306"
+          },
+          {
+            "label": "EM13CNT307 p124 table:0/row:0/cell:2",
+            "page_start": 124,
+            "page_end": 124,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:0d82958c15dfdc30306c"
+            ],
+            "evidence_page": 124,
+            "excerpt": "EM13CNT307"
+          },
+          {
+            "label": "EM13CNT308 p124 table:0/row:1/cell:2",
+            "page_start": 124,
+            "page_end": 124,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:431863496db74dee9a4d"
+            ],
+            "evidence_page": 124,
+            "excerpt": "EM13CNT308"
+          },
+          {
+            "label": "EM13CNT309 p125 table:0/row:0/cell:2",
+            "page_start": 125,
+            "page_end": 125,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:ff398d2148703eefe04f"
+            ],
+            "evidence_page": 125,
+            "excerpt": "EM13CNT309"
+          },
+          {
+            "label": "EM13CNT310 p125 table:0/row:1/cell:2",
+            "page_start": 125,
+            "page_end": 125,
+            "stratum": "EM:Ciências da Natureza e suas Tecnologias:complete_FGB_coded_skill_cell",
+            "expected_learning_count": 1,
+            "item_ids": [
+              "ca:se-curriculo-em:bc4b2a8d039482faa8fe"
+            ],
+            "evidence_page": 125,
+            "excerpt": "EM13CNT310"
+          }
+        ]
+      }
+    ],
     "index_entries": [
       "3.1 Linguagens e suas T ecnologias",
       "3.2 Matemática e suas T ecnologias",
@@ -7206,7 +8210,7 @@
       ]
     },
     "uncoded_adapter_verification": {
-      "sidecar_sha256": "551f90cca125541f09975b3d62f8457695a4cdc7a742f096360f609854749602",
+      "sidecar_sha256": "269729c19ae872c599586306f84c6f229612d427ccd387d570e580590504028c",
       "actor_type": "automated",
       "peer_evidence": "docs/evidence/source-audit-rn-fidelity/rn-uncoded-peer-summary.json",
       "peer_evidence_sha256": "008f8b9645d838805f5a574456c89e5076d721a4c06ed8e5d8fa41b904436be4",
@@ -7220,7 +8224,16 @@
       "full_execution_evidence": "docs/evidence/source-audit-rn-uncoded/rn-trilhas-full-verification.json",
       "full_execution_sha256": "cb85f3747424e7d2af2d92dc98829fb8b709ffafcf6ff41a37f18c054ae48c1a",
       "handoff_evidence": "docs/evidence/source-audit-rn-uncoded/rn-trilhas-integration-handoff.json",
-      "handoff_sha256": "5258e26306ab1eb3c0b8a4abf6cd5d668675710d7442b537c3eebe24f5463552"
+      "handoff_sha256": "5258e26306ab1eb3c0b8a4abf6cd5d668675710d7442b537c3eebe24f5463552",
+      "post_verification_revision": {
+        "generated_at": "2026-10-31",
+        "evidence_path": "docs/evidence/source-audit-rn-uncoded/rn-trilhas-cross-column-scope-fix-20261031.json",
+        "evidence_sha256": "7271df13f98fc1f3dea36e486b89863c7a1e605d973ee0a88cf59525fda80d69",
+        "prior_verified_sidecar_sha256": "551f90cca125541f09975b3d62f8457695a4cdc7a742f096360f609854749602",
+        "current_sidecar_sha256": "269729c19ae872c599586306f84c6f229612d427ccd387d570e580590504028c",
+        "status": "adapter_regenerated_full_import_and_parser_reverification_pending",
+        "source_ready": false
+      }
     }
   },
   {
@@ -12584,9 +13597,22 @@
             "source_id": "pi-resolucao-188-2025",
             "page": 1,
             "section": "Artigo1º",
-            "excerpt": "Aprovar o Parecer CEE/PI nº 190/2025"
+            "excerpt": "Aprovar o Parecer CEE/PI nº 190/2025",
+            "source_ocr_review_path": "var/private-evidence/source-audit-northeast/pi-res188-reviewed-page1.json",
+            "source_ocr_review_sha256": "7ff86aacccaec5dea0e535e0a8a00f04b85df4aaac5ac8db3ccd45e4b3af3e97",
+            "source_ocr_execution_path": "docs/evidence/source-audit-northeast/pi-res188-ocr-execution.json",
+            "source_ocr_execution_sha256": "22ec2ffc477dedb2696a22b5b611120fb9a75bd685ac925cc805af731ae67ccb",
+            "source_ocr_peer_review_path": "docs/evidence/source-audit-pi-res188-peer/peer-verification.json",
+            "source_ocr_peer_review_sha256": "15062b7f854e4d921eee7d73951880816acefa5bc879e3de6964b9cc70a722eb"
           }
-        ]
+        ],
+        "progressive_core_review": {
+          "essential": false,
+          "actor_id": "codex:progressive-core-review",
+          "method": "Pinned owner-act OCR transcription, raw OCR execution, page render and peer-verified source sidecar",
+          "rationale": "A Resolução CEE/PI nº 188/2025 aprova expressamente o Parecer CEE/PI nº 190/2025, referente ao Currículo da Computação para EI, EF e EM. As fontes curriculares alvo estão declaradas como complemento_curricular e ficam fora do núcleo progressivo segundo docs/delivery-policy.md; por isso o Parecer não é bloqueador desse núcleo. A dependência e os currículos continuam obrigatórios no inventário/corpus e sujeitos à reconciliação integral; esta decisão não atesta sua conclusão nem aceite nacional.",
+          "reviewed_source_sha256": "154db33551a1501916dca9eaf9ba1e428d2cb4f9bb3dec41603343be2416ad10"
+        }
       }
     ],
     "documentary_context_policy": {
@@ -12651,9 +13677,9 @@
     "pdf_pages": 6,
     "pages": 6,
     "bytes": 4201834,
-    "inventory_complete": false,
-    "inventory_status": "scanned_act_acquired_OCR_and_structure_pending",
-    "reconciliation_status": "pending_documentary_reconciliation",
+    "inventory_complete": true,
+    "inventory_status": "complete",
+    "reconciliation_status": "automated_own_source_documentary_reconciled_v2",
     "inventory_evidence": [
       {
         "page": 1,
@@ -12666,11 +13692,27 @@
         "section": "Deliberação/relato",
         "excerpt": "16/12/2025",
         "note": "Date of plenary/report differs from header date; preserved separately."
+      },
+      {
+        "page": 1,
+        "section": "Full-source visual inventory and transcription review",
+        "excerpt": "The six-page opinion contains seven numbered sections, an identification header, two electronic-signature blocks and an SEI authentication record; all are represented by pinned records.",
+        "method": "Full-page original-PDF visual cotejo with independent primary inventory",
+        "evidence_path": "docs/evidence/source-audit-northeast/pi-parecer190-primary-inventory-20261031.json",
+        "evidence_sha256": "93fa58488a0565272c7d9a40520e51a7501cbe1661c31f7a09ccf35ab55931f6"
       }
     ],
     "approval_or_report_date": "2025-12-16",
     "date_scope_note": "18/12 is document header date;16/12 is plenary/report. Resolution index lists15.12.25; conflicting catalogue value is not silently substituted. Homologation19/12 is visible electronic signature on resolutionPDFp2. No verified application period inferred.",
     "acquisition_evidence": "docs/evidence/source-audit-northeast/pi-parecer190-acquisition.json",
+    "uncoded_items_path": "data/manifests/uncoded/pi-parecer-190-2025-items.json",
+    "adapter_authority": {
+      "uncoded_page_sections_pages": [
+        1,
+        6
+      ]
+    },
+    "source_inventory_evidence_path": "docs/evidence/source-audit-northeast/pi-parecer190-primary-inventory-20261031.json",
     "document_verification": {
       "actor_type": "automated",
       "actor_id": "codex:data_northeast",

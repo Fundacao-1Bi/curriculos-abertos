@@ -66,7 +66,7 @@ add(P,[185],'Usufruir das práticas corporais','promoção da saúde;',**kw,extr
 add(P,[185],'Experimentar, desfrutar, apreciar e criar','(BRASIL, 2017a, p. 221).',**kw,extra={'declared_competency_group':['8','10']})
 add(P,[186],'Identificar as formas de produção dos preconceitos','aos seus participantes;',**kw,extra={'declared_competency_group':['4','6']})
 add(P,[186],'Interpretar e recriar os valores','(BRASIL, 2017a, p. 221).',**kw,extra={'declared_competency_group':['4','6']})
-add(P,[186],'Identificar as formas de produção dos preconceitos, compreender seus efeitos e combater posicionamento','seus participantes;',**kw,extra={'declared_competency_group':['5','7','9'],'literal_repetition_in_distinct_source_group':True})
+add(P,[186],'Identificar as formas de produção dos preconceitos, compreender seus efeitos e combater posicionamento discriminatório em relação às práticas corporais e','aos seus participantes;',**kw,extra={'declared_competency_group':['5','7','9'],'literal_repetition_in_distinct_source_group':True})
 add(P,[186],'Reconhecer as práticas corporais','cultural dos povos e grupos;',**kw,extra={'declared_competency_group':['5','7','9']})
 add(P,[186],'Reconhecer o acesso às práticas corporais','(BRASIL, 2017a, p. 221).',**kw,extra={'declared_competency_group':['5','7','9']})
 E='english';kw={'component':'Língua Inglesa','area':'Linguagens'}

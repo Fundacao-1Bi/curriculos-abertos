@@ -10,6 +10,7 @@ import {searchLearningsInternal,getLearningInternal} from '../../../../domain/se
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
 const limits=new Map<string,{at:number;count:number}>();
+const preparedArtifact=z.object({evidence_path:z.string().min(1).max(1000),evidence_sha256:z.string().regex(/^[a-f0-9]{64}$/)}).strict();
 function limit(id:string){const now=Date.now();const old=limits.get(id);if(!old||now-old.at>60000){limits.set(id,{at:now,count:1});return;}if(++old.count>60)throw new AdminError(429,'rate_limited','Aguarde antes de repetir operações.');}
 async function parseBody(request:Request){const text=await request.text();if(text.length>120000)throw new AdminError(413,'body_too_large','Corpo excede o limite.');return JSON.parse(text);}
 function respondError(error:unknown,requestId:string) {
@@ -30,7 +31,7 @@ export async function GET(request:Request,context:{params:Promise<{path:string[]
         pool.query('SELECT * FROM contributions ORDER BY created_at DESC LIMIT 100'),
         pool.query('SELECT id,base_publication,title,status,validation,prepared_publication,created_by,created_at,updated_at,jsonb_array_length(changes) AS change_count FROM drafts ORDER BY created_at DESC LIMIT 100'),
         pool.query('SELECT * FROM source_checks ORDER BY checked_at DESC LIMIT 100'),
-        pool.query("SELECT p.id,p.item_count,p.source_count,p.created_at,v.status AS visibility,(c.publication_id=p.id) IS TRUE AS is_default FROM publications p JOIN publication_visibility v ON v.publication_id=p.id LEFT JOIN current_publication c ON c.singleton=true ORDER BY p.created_at DESC"),
+        pool.query("SELECT p.id,p.item_count,p.source_count,p.created_at,v.status AS visibility,(c.publication_id=p.id) IS TRUE AS is_default,(SELECT max(id)::text FROM publication_events) AS current_event_id FROM publications p JOIN publication_visibility v ON v.publication_id=p.id LEFT JOIN current_publication c ON c.singleton=true ORDER BY p.created_at DESC"),
         pool.query('SELECT * FROM audit_events ORDER BY created_at DESC LIMIT 100'),
         pool.query('SELECT * FROM worker_heartbeats')
       ]);
@@ -66,20 +67,20 @@ export async function POST(request:Request,context:{params:Promise<{path:string[
     const {path}=await context.params;const body=await parseBody(request);
     let data:unknown;
     if(path.join('/')==='jobs') {
-      const input=z.object({type:z.enum(['ingest','source-check','validate']),source:z.string().regex(/^[a-zA-Z0-9_.:-]{1,200}$/).optional(),draft_id:z.uuid().optional(),cached_only:z.boolean().default(false)}).parse(body);
+      const input=z.object({type:z.enum(['ingest','source-check','validate']),source:z.string().regex(/^[a-zA-Z0-9_.:-]{1,200}$/).optional(),sources:z.array(z.string().regex(/^[a-zA-Z0-9_.:-]{1,200}$/)).min(1).max(500).optional(),draft_id:z.uuid().optional(),cached_only:z.boolean().default(false)}).refine(value=>value.source===undefined||value.sources===undefined,{message:'Informe `source` ou `sources`, sem misturá-los.'}).parse(body);
       if(input.type==='ingest'&&actor.role!=='administrator')throw new AdminError(403,'forbidden','Somente administrador inicia ingestão.');
-      data=await enqueueJob(input.type,{source:input.source,draft_id:input.draft_id,cached_only:input.cached_only,requested_by:{id:actor.id,actor_type:actor.actor_type}});
+      data=await enqueueJob(input.type,{source:input.source,sources:input.sources,draft_id:input.draft_id,cached_only:input.cached_only,requested_by:{id:actor.id,actor_type:actor.actor_type}});
       const queued=data as {id:string;payload:Record<string,unknown>};
-      await audit(actor,'enqueue_job','job',queued.id,'Processamento solicitado pela administração.',null,{type:input.type,source:input.source,base_publication:queued.payload.base_publication??null,target_sources:queued.payload.target_sources??null});
+      await audit(actor,'enqueue_job','job',queued.id,'Processamento solicitado pela administração.',null,{type:input.type,source:input.source,sources:input.sources??null,base_publication:queued.payload.base_publication??null,target_sources:queued.payload.target_sources??null,reconciliation_manifest_sha256:(queued.payload.reconciliation_overlay as {manifest_sha256?:string}|undefined)?.manifest_sha256??null});
     }else if(path[0]==='jobs'&&path[1]&&path[2]) {
       const action=z.enum(['pause','resume','retry']).parse(path[2]);
       const job=await pool.query('SELECT type FROM jobs WHERE id=$1',[z.uuid().parse(path[1])]);
       if(job.rows[0]?.type==='ingest'&&actor.role!=='administrator')throw new AdminError(403,'forbidden','Somente administrador controla jobs de ingestão.');
       data=await controlJob(path[1],action);await audit(actor,action,'job',path[1],`Operação de job: ${action}.`);
     }else if(path[0]==='candidates'&&path.length===3){
-      const input=z.object({reason:z.string().min(8).max(4000)}).parse(body);
-      if(path[2]==='validate')data=await validateIngestCandidate(actor,path[1],input.reason);
-      else if(path[2]==='publish')data=await publishIngestCandidate(actor,path[1],input.reason);
+      const input=z.object({reason:z.string().min(8).max(4000),prepared_artifact:preparedArtifact.optional()}).parse(body);
+      if(path[2]==='validate')data=await validateIngestCandidate(actor,path[1],input.reason,input.prepared_artifact);
+      else if(path[2]==='publish')data=await publishIngestCandidate(actor,path[1],input.reason,input.prepared_artifact);
       else throw new AdminError(404,'not_found','Operação administrativa de candidato não encontrada.');
     }else if(path.join('/')==='drafts')data=await createDraft(actor,body);
     else if(path[0]==='drafts'&&path[1]&&path[2]) {
@@ -90,8 +91,8 @@ export async function POST(request:Request,context:{params:Promise<{path:string[
       else if(path[2]==='publish')data=await publishDraft(actor,path[1],z.object({reason:z.string().min(8).max(4000)}).parse(body).reason);
       else throw new AdminError(404,'not_found','Operação não encontrada.');
     }else if(path.join('/')==='publications/rollback') {
-      const input=z.object({publication:z.string().min(1).max(160),reason:z.string().min(8).max(4000)}).parse(body);
-      data=await rollbackPublication(actor,input.publication,input.reason);
+      const input=z.object({publication:z.string().min(1).max(160),reason:z.string().min(8).max(4000),expected_current_publication:z.string().min(1).max(160),expected_current_event_id:z.string().regex(/^[1-9]\d*$/).nullable()}).parse(body);
+      data=await rollbackPublication(actor,input.publication,input.reason,input.expected_current_publication,input.expected_current_event_id);
     }else if(path[0]==='contributions'&&path[1]&&path[2]==='decide') {
       const id=z.uuid().parse(path[1]);
       const input=z.object({status:z.enum(['accepted','rejected','needs_information']),reason:z.string().min(8).max(4000)}).parse(body);

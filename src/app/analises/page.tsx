@@ -1,9 +1,124 @@
 import Link from 'next/link';
 import { analyses, coverage, searchLearnings } from '@/domain/service';
-import { UFS } from '@/shared/contracts';
-import { Heading, Publication, Filters, Notice, Distribution, DataTable, LearningCard, Pagination, rows, row, string, format, label, queryFrom, url, type SearchParams } from '@/components/view';
-import { ShareButton, PrintButton, ExportButton } from '@/components/actions';
-export const dynamic='force-dynamic';
-export const metadata={title:'Análises e cobertura'};
-function matrixState(status:unknown){const s=String(status??'');if(s.includes('documented')||s==='correspondencia_documentada')return 'Doc.';if(s.includes('interpret'))return 'Interp.';if(s.includes('candidate')||s.includes('candidata'))return 'Cand.';if(s.includes('no_match')||s.includes('not_located')||s.includes('nenhuma_correspondencia'))return 'Não loc.';if(s.includes('not_applicable'))return 'N/A';return 'Insuf.';}
-export default async function Analyses({searchParams}:{searchParams:SearchParams}){const query=await queryFrom(searchParams);const result=await analyses({...query,limit:query.limit??5});const fixed={...query,publication:result.publication};const data=row(result.data);const [cov,thematic]=await Promise.all([coverage(fixed),query.q?searchLearnings({...fixed,limit:10}):Promise.resolve(null)]);const matrixData=row(data.matrix);const matrix=rows(matrixData.rows).map(r=>({item:row(r.national_item),panorama:row({ufs:r.ufs})}));return <><Heading eyebrow="Observatório / Análises descritivas" title="O que os dados permitem ver."><p>Distribuições, relações documentadas e disponibilidade editorial. Cada contagem se refere à mesma publicação e ao recorte selecionado.</p></Heading><Publication id={result.publication}/><Filters action="/analises" query={fixed} compact/><div className="toolbar"><ShareButton/><PrintButton/><ExportButton query={{...fixed,view:'analyses'}} format="json"/></div><Notice title="Uma leitura descritiva">Quantidades não são medidas de qualidade curricular. Um item sem correspondência não é automaticamente exclusivo da UF. Ausência de vínculo localizado e ausência de processamento são situações diferentes. {string(data.methodology,'')}</Notice><div className="stats"><div className="stat"><strong>{format(data.unique_items)}</strong><span>itens únicos no recorte</span></div><div className="stat"><strong>{format(data.position_occurrences)}</strong><span>ocorrências por posicionamento</span></div><div className="stat"><strong>{format(data.relations)}</strong><span>relações no recorte</span></div><div className="stat"><strong>{format(row(data.denominator).items??data.denominator)}</strong><span>denominador informado pelo serviço</span></div></div><section className="section"><div className="section-heading"><div><span className="eyebrow">01 / Aprendizagens nacionais × UFs</span><h2>Matriz nacional</h2></div><p>Até cinco itens nacionais por página. Abra o panorama de cada linha para conferir redações, fontes e revisão.</p></div>{matrix.length?<div className="table-scroll" tabIndex={0} role="region" aria-label="Matriz de estados de correspondência por aprendizagem nacional e UF"><table><caption>Disponibilidade de vínculos no recorte · {result.publication}</caption><thead><tr><th scope="col">BNCC</th>{Object.keys(UFS).map(uf=><th scope="col" key={uf}>{uf}</th>)}</tr></thead><tbody>{matrix.map(({item,panorama:p})=><tr key={String(item.id)}><th scope="row"><Link href={url('/panorama/'+encodeURIComponent(String(item.id)),fixed)}>{string(item.code,'Sem código')}</Link></th>{Object.keys(UFS).map(uf=>{const state=rows(p.ufs).find(u=>u.uf===uf);return <td key={uf}><Link title={label(string(state?.status))} href={url('/panorama/'+encodeURIComponent(String(item.id)),fixed)}>{matrixState(state?.status)}</Link></td>})}</tr>)}</tbody></table></div>:<p className="muted">Nenhum item nacional estruturado corresponde aos filtros. A matriz depende do processamento da referência nacional.</p>}<p className="matrix-legend">Doc. = documentada · Interp. = interpretativa · Cand. = candidata pendente · Não loc. = nenhuma correspondência localizada no recorte processado · Insuf. = dados insuficientes ou processamento pendente · N/A = não aplicável com justificativa documental.</p><Pagination total={Number(matrixData.total??0)} page={Number(matrixData.page??1)} limit={Number(matrixData.limit??5)} path="/analises" query={fixed}/></section><section className="section"><div className="section-heading"><div><span className="eyebrow">02 / Relações e revisão</span><h2>Correspondências, sem atalhos.</h2></div><p>Relações são contadas separadamente dos itens. Um vínculo múltiplo não multiplica o número de aprendizagens nacionais.</p></div><div className="analysis-grid"><article className="analysis-panel"><h2>Por tipo de relação</h2><Distribution data={data.by_relation_type} title="Relações por tipo"/></article><article className="analysis-panel"><h2>Por origem da afirmação</h2><Distribution data={data.by_origin} title="Relações por origem"/></article><article className="analysis-panel"><h2>Por estado de revisão</h2><Distribution data={data.by_review} title="Relações por revisão"/></article><article className="analysis-panel"><h2>Por UF</h2><Distribution data={data.by_uf} title="Itens únicos por UF"/></article></div></section><section className="section"><div className="section-heading"><div><span className="eyebrow">03 / Organização curricular</span><h2>Anos, blocos e contextos.</h2></div><p>Posicionamentos preservam o grupo original. Contagens de ocorrências podem exceder itens únicos.</p></div><div className="analysis-grid"><article className="analysis-panel"><h2>Por ano ou bloco</h2><Distribution data={data.by_year} title="Itens por ano ou bloco documentado"/></article><article className="analysis-panel"><h2>Por etapa</h2><Distribution data={data.by_stage} title="Itens por etapa"/></article><article className="analysis-panel"><h2>Por componente / campo</h2><Distribution data={data.by_component} title="Itens por componente"/></article></div></section><section className="section"><div className="section-heading"><div><span className="eyebrow">04 / Particularidades identificadas</span><h2>Ampliações e contextualizações.</h2></div></div><p className="muted">Os recortes abaixo selecionam tipos de relação registrados. Uma particularidade exige fonte ou interpretação explicitamente identificada; falta de mapeamento não basta.</p><div className="toolbar">{['ampliacao','contextualizacao','desdobramento'].map(t=><Link className="button secondary" key={t} href={url('/buscar',{...fixed,relation_type:t,page:1})}>{label(t)} ↗</Link>)}</div></section><section className="section"><div className="section-heading"><div><span className="eyebrow">05 / Exploração temática</span><h2>Do tema ao registro.</h2></div><p>Classificação por ocorrência textual na redação e nos campos pesquisáveis. Os registros abaixo permitem conferir a evidência da seleção.</p></div>{query.q&&thematic?<div className="learning-list">{rows(thematic.data).map(item=><LearningCard key={String(item.id)} item={item} publication={fixed.publication}/>)}</div>:<p className="muted">Preencha “Código, trecho ou tema” nos filtros para inspecionar o conjunto de registros que sustenta uma exploração temática.</p>}</section><section className="section"><div className="section-heading"><div><span className="eyebrow">06 / Disponibilidade editorial</span><h2>O alcance desta publicação.</h2></div><Link href={url('/fontes',fixed)}>Conferir inventário e fontes ↗</Link></div><DataTable data={cov.data} caption="Completude, verificações e pendências a partir do inventário documental" columns={['uf','stage','component','expected_parts_count','processed_parts_count','reconciled_parts_count','item_count','editorial_completeness','technical_verification','pending']}/><Notice title="Denominadores de completude">O total de partes esperadas vem do inventário das fontes. Uma extração bem formada não comprova reconciliação com todas as etapas, componentes e partes normativas. Pendências semânticas são separadas das pendências de processamento.</Notice></section><p className="print-meta">Relatório gerado a partir da publicação {result.publication}. Filtros: {JSON.stringify(query)}. As fontes e direitos acompanham os registros exportados.</p></>}
+import { ExportButton, PrintButton, ShareButton } from '@/components/actions';
+import {
+  DataTable, Distribution, Filters, LearningCard, Pagination, Publication,
+  format, label, queryFrom, url, type SearchParams,
+} from '@/components/view';
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Dados do catálogo' };
+
+const correspondenceLabels: Record<string, string> = {
+  correspondencia_documentada: 'Vínculo documentado',
+  correspondencia_interpretativa: 'Vínculo por interpretação',
+  candidata_pendente: 'Vínculo sugerido',
+  nenhuma_correspondencia_localizada: 'Sem vínculo localizado nos documentos conferidos',
+  dados_insuficientes: 'Documentação insuficiente',
+};
+
+export default async function Analyses({ searchParams }: { searchParams: SearchParams }) {
+  const query = await queryFrom(searchParams);
+  const result = await analyses({ ...query, limit: query.limit ?? 5 });
+  const fixed = { ...query, publication: result.publication };
+  const scope = { uf: query.uf, stage: query.stage, component: query.component, publication: result.publication };
+  const [coverageResult, sample] = await Promise.all([
+    coverage(scope),
+    query.q ? searchLearnings({ ...fixed, page: 1, limit: 3 }) : null,
+  ]);
+  const data = result.data;
+  const matrix = data.matrix;
+  const columns = ['uf', 'stage', 'component', 'item_count'];
+  const coverageFields = ['items_without_primary_source', 'items_without_pdf_page', 'items_without_component', 'items_without_year'];
+  columns.push(...coverageFields.filter(key => coverageResult.data.some(entry => key in entry)));
+  const searchHref = url('/buscar', fixed, { page: 1 });
+  const distributions = [
+    ['Etapa de ensino', data.by_stage], ['Componente ou campo de experiência', data.by_component],
+    ['Ano ou bloco de anos', data.by_year], ['Estado ou Distrito Federal', data.by_uf],
+  ] as const;
+  const linkDistributions = [
+    ['Tipo de vínculo', data.by_relation_type], ['Origem', data.by_origin], ['Revisão pedagógica', data.by_review],
+  ] as const;
+
+  return <>
+    <header className="page-heading">
+      <h1>Dados do catálogo</h1>
+      <p className="lead">Consulte a distribuição dos registros curriculares e os vínculos com a BNCC.</p>
+    </header>
+    <Filters action="/analises" query={fixed} compact />
+    <section className="section" aria-labelledby="distribuicao">
+      <div className="section-heading">
+        <h2 id="distribuicao">{format(data.unique_items)} {data.unique_items === 1 ? 'registro encontrado' : 'registros encontrados'}</h2>
+        <Link href={searchHref}>Consultar os registros</Link>
+      </div>
+      <p>Um registro pode aparecer em mais de um ano, componente ou etapa.</p>
+      {distributions.map(([title, entries]) => <details key={title} open={title === 'Etapa de ensino'}>
+        <summary>{title}</summary>
+        <Distribution data={entries.map(entry => ({ label: entry.value ?? 'Sem informação', count: entry.count }))} title={title} />
+      </details>)}
+      {sample && sample.data.length > 0 && <details>
+        <summary>Textos que correspondem à busca</summary>
+        <div className="learning-list">{sample.data.map(item =>
+          <LearningCard key={item.id} item={item} publication={result.publication} query={fixed} />
+        )}</div>
+      </details>}
+    </section>
+
+    <section className="section" aria-labelledby="bncc">
+      <div className="section-heading">
+        <h2 id="bncc">A BNCC nos currículos</h2>
+        <p>Selecione uma aprendizagem para ler os textos estaduais e consultar suas fontes.</p>
+      </div>
+      {matrix.scope.mode === 'local_reference_projection' &&
+        <p className="muted">A lista reúne aprendizagens da BNCC que têm vínculo com os registros locais selecionados.</p>}
+      {matrix.rows.length > 0 ? <>
+        {matrix.rows.map(({ national_item: item, ufs }) => {
+          const statesByStatus = new Map<string, string[]>();
+          for (const state of ufs) {
+            const group = statesByStatus.get(state.status) ?? [];
+            group.push(state.uf);
+            statesByStatus.set(state.status, group);
+          }
+          return <article className="detail-block" key={item.id}>
+            <h3><Link href={url('/panorama/' + encodeURIComponent(item.id), fixed)}>{item.code || item.text}</Link></h3>
+            {item.code && <p className="official-text">{item.text}</p>}
+            <dl className="metadata-grid">{Array.from(statesByStatus, ([status, states]) =>
+              <div key={status}><dt>{correspondenceLabels[status] ?? label(status)}</dt>
+                <dd>{states.length === 27 ? 'Todas as 27 unidades federativas' : states.join(', ')}</dd>
+              </div>
+            )}</dl>
+          </article>;
+        })}
+        <Pagination total={matrix.total} page={matrix.page} limit={matrix.limit} path="/analises" query={fixed} />
+      </> : <p>Nenhuma aprendizagem da BNCC foi encontrada para estes filtros. <Link href={searchHref}>Consultar os registros do catálogo</Link></p>}
+      <details>
+        <summary>Tipos e origens dos vínculos</summary>
+        <p>{format(data.relations)} {data.relations === 1 ? 'vínculo identificado' : 'vínculos identificados'} nos registros selecionados.</p>
+        {data.relations > 0 && <div className="analysis-grid">{linkDistributions.map(([title, entries]) => <div key={title}>
+          <h3>{title}</h3><Distribution data={entries} title={title} />
+        </div>)}</div>}
+        <nav className="toolbar" aria-label="Buscar por tipo de vínculo">
+          {['ampliacao', 'contextualizacao', 'desdobramento'].map(type =>
+            <Link key={type} href={url('/buscar', fixed, { relation_type: type, page: 1 })}>{label(type)}</Link>
+          )}
+        </nav>
+      </details>
+    </section>
+
+    <section className="section" aria-labelledby="cobertura">
+      <div className="section-heading">
+        <h2 id="cobertura">Cobertura dos documentos</h2>
+        <Link href={url('/fontes', { publication: result.publication, uf: query.uf, stage: query.stage })}>Consultar fontes</Link>
+      </div>
+      <p>Os documentos disponíveis variam por estado, etapa e componente. A tabela considera apenas esses três filtros.</p>
+      {coverageResult.data.length ? <details>
+        <summary>Ver cobertura por estado e etapa</summary>
+        <DataTable data={coverageResult.data} caption="Registros incluídos na edição" columns={columns} />
+      </details> : <p className="muted">A edição não detalha a cobertura para esta seleção.</p>}
+    </section>
+    <div className="toolbar">
+      <ShareButton publication={result.publication} /><PrintButton /><ExportButton query={{ ...fixed, view: 'analyses' }} format="json" />
+    </div>
+    <Publication id={result.publication} />
+  </>;
+}

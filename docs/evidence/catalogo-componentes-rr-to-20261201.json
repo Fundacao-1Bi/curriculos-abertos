@@ -1,0 +1,301 @@
+{
+  "data": "2026-12-01",
+  "escopo": "Componentes antes vazios no Ensino Fundamental de RR e TO. Revisão dos arquivos estaduais de entrada.",
+  "edicao_local_de_referencia": "ca-681dc2f1b59d4492c64b",
+  "correcoes": 1339,
+  "verificacao": {
+    "unico_campo_alterado": "componente",
+    "posicoes_com_disciplina_confirmadas_no_carregador": 1339,
+    "registros_estaduais": 65156,
+    "registros_nacionais": 1721,
+    "relacoes": 36247,
+    "particoes": 81
+  },
+  "por_uf": [
+    {
+      "uf": "RR",
+      "etapa": "EF",
+      "arquivo": "data/catalogo/estados/bnccs-rr-ef.json",
+      "sha256_antes": "13f81a576635b07939ce8a65c80a29da53b05a2043313d4175ec0f0801269061",
+      "sha256_depois": "4d405821a577d3c90f25526e324e7d6b25e654748039714ac118c0592f4b798e",
+      "fonte_id": "rr-dcr-ei-ef",
+      "arquivo_fonte": "data/raw/RR/rr-dcr-ei-ef.pdf",
+      "sha256_fonte": "e95761f67d1733660b9b9bd2acee10707ed07301249c322cbf39fd86a3453112",
+      "metodo": "Identificação pela seção que contém todas as páginas físicas registradas. Cabeçalhos dos componentes lidos no corpo do PDF. Cada código foi localizado em pelo menos uma página citada, retirando espaços e quebras de linha. A sigla é compatível com a seção em todas as ocorrências. O sumário nas páginas físicas 3 a 5 usa paginação impressa; os limites abaixo foram lidos diretamente no corpo.",
+      "total_ef": 1213,
+      "sem_componente_antes": 905,
+      "sem_componente_depois": 0,
+      "codigo_consta_na_bncc_ef": 821,
+      "codigo_fora_da_tabela_nacional_por_componente": {
+        "Língua Espanhola": 84
+      },
+      "nota": "Os 84 registros EFxxLE da seção Língua Espanhola mantêm os códigos estaduais. O campo anos foi preservado. Nenhum registro possuía posicoes explícitas.",
+      "divergencias_entre_sigla_e_secao": 0,
+      "secoes": [
+        {
+          "componente": "Língua Portuguesa",
+          "sigla": "LP",
+          "cabecalho": "4.1 LÍNGUA PORTUGUESA",
+          "pagina_pdf_do_cabecalho": 120,
+          "ultima_pagina_antes_do_proximo_cabecalho": 231,
+          "ocorrencias_corrigidas": 273,
+          "intervalo_das_paginas_citadas": [
+            129,
+            230
+          ]
+        },
+        {
+          "componente": "Arte",
+          "sigla": "AR",
+          "cabecalho": "4.2 ARTE",
+          "pagina_pdf_do_cabecalho": 232,
+          "ultima_pagina_antes_do_proximo_cabecalho": 247,
+          "ocorrencias_corrigidas": 34,
+          "intervalo_das_paginas_citadas": [
+            237,
+            246
+          ]
+        },
+        {
+          "componente": "Educação Física",
+          "sigla": "EF",
+          "cabecalho": "4.3 EDUCAÇÃO FÍSICA",
+          "pagina_pdf_do_cabecalho": 248,
+          "ultima_pagina_antes_do_proximo_cabecalho": 270,
+          "ocorrencias_corrigidas": 44,
+          "intervalo_das_paginas_citadas": [
+            257,
+            269
+          ]
+        },
+        {
+          "componente": "Língua Inglesa",
+          "sigla": "LI",
+          "cabecalho": "4.4 LÍNGUA INGLESA",
+          "pagina_pdf_do_cabecalho": 271,
+          "ultima_pagina_antes_do_proximo_cabecalho": 298,
+          "ocorrencias_corrigidas": 69,
+          "intervalo_das_paginas_citadas": [
+            277,
+            297
+          ]
+        },
+        {
+          "componente": "Língua Espanhola",
+          "sigla": "LE",
+          "cabecalho": "4.5 LÍNGUA ESPANHOLA",
+          "pagina_pdf_do_cabecalho": 299,
+          "ultima_pagina_antes_do_proximo_cabecalho": 336,
+          "ocorrencias_corrigidas": 84,
+          "intervalo_das_paginas_citadas": [
+            304,
+            335
+          ]
+        },
+        {
+          "componente": "Matemática",
+          "sigla": "MA",
+          "cabecalho": "4.6 MATEMÁTICA",
+          "pagina_pdf_do_cabecalho": 337,
+          "ultima_pagina_antes_do_proximo_cabecalho": 413,
+          "ocorrencias_corrigidas": 191,
+          "intervalo_das_paginas_citadas": [
+            344,
+            412
+          ]
+        },
+        {
+          "componente": "Ciências",
+          "sigla": "CI",
+          "cabecalho": "4.8 CIÊNCIAS",
+          "pagina_pdf_do_cabecalho": 414,
+          "ultima_pagina_antes_do_proximo_cabecalho": 447,
+          "ocorrencias_corrigidas": 57,
+          "intervalo_das_paginas_citadas": [
+            424,
+            446
+          ]
+        },
+        {
+          "componente": "Geografia",
+          "sigla": "GE",
+          "cabecalho": "4.9 GEOGRAFIA",
+          "pagina_pdf_do_cabecalho": 448,
+          "ultima_pagina_antes_do_proximo_cabecalho": 490,
+          "ocorrencias_corrigidas": 59,
+          "intervalo_das_paginas_citadas": [
+            459,
+            489
+          ]
+        },
+        {
+          "componente": "História",
+          "sigla": "HI",
+          "cabecalho": "4.10 HISTÓRIA",
+          "pagina_pdf_do_cabecalho": 491,
+          "ultima_pagina_antes_do_proximo_cabecalho": 545,
+          "ocorrencias_corrigidas": 93,
+          "intervalo_das_paginas_citadas": [
+            502,
+            534
+          ]
+        },
+        {
+          "componente": "Ensino Religioso",
+          "sigla": "ER",
+          "cabecalho": "4.12 ENSINO RELIGIOSO",
+          "pagina_pdf_do_cabecalho": 546,
+          "ultima_pagina_antes_do_proximo_cabecalho": 564,
+          "ocorrencias_corrigidas": 1,
+          "intervalo_das_paginas_citadas": [
+            555,
+            555
+          ]
+        }
+      ]
+    },
+    {
+      "uf": "TO",
+      "etapa": "EF",
+      "arquivo": "data/catalogo/estados/bnccs-to-ef.json",
+      "sha256_antes": "01ec91ab504050d60ec1460c986bc2470f2eacc977e7cc3561d7e3b4a73a6221",
+      "sha256_depois": "94e591398196e032141e8f930d64d45c5a92cf61a5c53f2e96f44280b6c968db",
+      "total": 1065,
+      "sem_componente_antes": 434,
+      "corrigidos": 434,
+      "sem_componente_depois": 0,
+      "por_componente": {
+        "Arte": 12,
+        "Ciências": 18,
+        "Educação Física": 2,
+        "Ensino Religioso": 18,
+        "Geografia": 5,
+        "História": 15,
+        "Língua Inglesa": 47,
+        "Língua Portuguesa": 312,
+        "Matemática": 5
+      },
+      "metodo": "Cada página física de cada registro apresenta o cabeçalho Documento Curricular | Tocantins | seguido da disciplina. A coluna componente usa a grafia já aplicada pelo catálogo, incluindo Ciências para o trecho Ciências da Natureza. Conferidos o sumário, o cabeçalho em todas as páginas citadas, a concordância com a sigla do código e a ocorrência do código em pelo menos uma dessas páginas (normalização de espaço e hífen).",
+      "paginas_distintas_conferidas": 250,
+      "pares_registro_pagina_conferidos": 674,
+      "pares_com_codigo_na_camada_textual": 674,
+      "codigos_exatos_no_vocabulario_por_ocorrencia": 429,
+      "registros_com_codigo_local": [
+        {
+          "id": "to-ef-000257",
+          "codigo": "EF04LP14-TO",
+          "componente": "Língua Portuguesa",
+          "paginas_pdf": [
+            118
+          ]
+        },
+        {
+          "id": "to-ef-000686",
+          "codigo": "EF09HI02TO",
+          "componente": "História",
+          "paginas_pdf": [
+            86
+          ]
+        },
+        {
+          "id": "to-ef-000689",
+          "codigo": "EF09HI04TO",
+          "componente": "História",
+          "paginas_pdf": [
+            89
+          ]
+        },
+        {
+          "id": "to-ef-000843",
+          "codigo": "EF35LP05TO",
+          "componente": "Língua Portuguesa",
+          "paginas_pdf": [
+            133
+          ]
+        },
+        {
+          "id": "to-ef-000874",
+          "codigo": "EF67EF11TO",
+          "componente": "Educação Física",
+          "paginas_pdf": [
+            365
+          ]
+        }
+      ],
+      "conflitos": [],
+      "posicoes_explicitas_entre_corrigidos": 0,
+      "fontes": {
+        "to-dct-ef-ch-er": {
+          "sha256": "60c3d30b2323fc4b41e55c91623d2a0a5770de544174b9fc38429daaada46cbf",
+          "paginas_sumario": [
+            13
+          ],
+          "recortes": {
+            "Ensino Religioso": {
+              "primeira_pagina_citada": 95,
+              "ultima_pagina_citada": 108,
+              "paginas_citadas_distintas": 5
+            },
+            "Geografia": {
+              "primeira_pagina_citada": 44,
+              "ultima_pagina_citada": 54,
+              "paginas_citadas_distintas": 4
+            },
+            "História": {
+              "primeira_pagina_citada": 62,
+              "ultima_pagina_citada": 89,
+              "paginas_citadas_distintas": 3
+            }
+          }
+        },
+        "to-dct-ef-cn-mat": {
+          "sha256": "aeb9486e9f0b8e34fe3542201ead1ef0a5d8f38a490e2c9fa0e1b55a483b2423",
+          "paginas_sumario": [
+            13
+          ],
+          "recortes": {
+            "Ciências": {
+              "primeira_pagina_citada": 22,
+              "ultima_pagina_citada": 59,
+              "paginas_citadas_distintas": 15
+            },
+            "Matemática": {
+              "primeira_pagina_citada": 84,
+              "ultima_pagina_citada": 88,
+              "paginas_citadas_distintas": 2
+            }
+          }
+        },
+        "to-dct-ef-linguagens": {
+          "sha256": "7fe5f562674ec7f73572fd5807d75a5c038ec1c2e96c6f3dfc3126eae82a1db0",
+          "paginas_sumario": [
+            13,
+            14
+          ],
+          "recortes": {
+            "Arte": {
+              "primeira_pagina_citada": 281,
+              "ultima_pagina_citada": 343,
+              "paginas_citadas_distintas": 26
+            },
+            "Educação Física": {
+              "primeira_pagina_citada": 365,
+              "ultima_pagina_citada": 366,
+              "paginas_citadas_distintas": 2
+            },
+            "Língua Inglesa": {
+              "primeira_pagina_citada": 243,
+              "ultima_pagina_citada": 274,
+              "paginas_citadas_distintas": 18
+            },
+            "Língua Portuguesa": {
+              "primeira_pagina_citada": 38,
+              "ultima_pagina_citada": 219,
+              "paginas_citadas_distintas": 175
+            }
+          }
+        }
+      }
+    }
+  ]
+}

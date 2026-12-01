@@ -7,6 +7,7 @@ import {validatePositionAge} from './age';
 import {validEvidence} from './record-contract';
 import { publishVisibility } from './visibility';
 import {assertSchemaDeclaration,verifyPublicationSchema,type SchemaPinOptions} from './schema-pin';
+import {verifyAMOCRPublicationTransition} from './ingestion-ocr-guard';
 
 export function validateHierarchy(parents:Map<string,string>,ids:Set<string>) {
  for(const[id,parent]of parents)if(!ids.has(parent))throw new DomainError(422,'DANGLING_PARENT',id);
@@ -70,15 +71,22 @@ export function validateBundle(value:unknown):asserts value is Bundle {
  }
 }
 
-export async function setDefaultPublication(id:string,actor:{id:string;actor_type:'human'|'automated';reason:string}) {
+export async function setDefaultPublication(id:string,actor:{id:string;actor_type:'human'|'automated';reason:string},options:{expectedCurrentPublication?:string;expectedCurrentEventId?:string|null;requirePublished?:boolean;beforeCommit?:(client:import('pg').PoolClient,result:{id:string;previous_id:string|null})=>Promise<void>}={}) {
  if(!actor.id||!actor.reason||!['human','automated'].includes(actor.actor_type))throw new DomainError(422,'ACTOR_REQUIRED','Ator e justificativa obrigatórios.');
  const client=await pool.connect();
  try{await client.query('BEGIN');await client.query('SELECT pg_advisory_xact_lock(81726354)');
- const found=await client.query('SELECT id FROM publications WHERE id=$1',[id]);if(!found.rowCount)throw new DomainError(404,'PUBLICATION_NOT_FOUND','Publicação inexistente.');
+ const found=await client.query('SELECT id,payload FROM publications WHERE id=$1',[id]);if(!found.rowCount)throw new DomainError(404,'PUBLICATION_NOT_FOUND','Publicação inexistente.');
+ const previous=await client.query('SELECT publication_id FROM current_publication WHERE singleton=true FOR UPDATE');
+ if(options.expectedCurrentPublication!==undefined&&previous.rows[0]?.publication_id!==options.expectedCurrentPublication)throw new DomainError(409,'STALE_PUBLICATION_BASE','A publicação padrão mudou. Atualize e confira a base atual antes de tentar novamente; nenhuma publicação foi alterada.');
+ if(options.expectedCurrentEventId!==undefined){const event=(await client.query('SELECT max(id)::text AS event_id FROM publication_events')).rows[0]?.event_id??null;if(event!==options.expectedCurrentEventId)throw new DomainError(409,'STALE_PUBLICATION_EVENT','A publicação padrão mudou desde a consulta. Atualize e confira a publicação atual antes de tentar novamente.');}
+ if(options.requirePublished){const visible=await client.query('SELECT status FROM publication_visibility WHERE publication_id=$1 FOR UPDATE',[id]);if(visible.rows[0]?.status!=='published')throw new DomainError(409,'not_published','A reversão exige uma publicação anteriormente publicada.');}
+ const metadata=found.rows[0].payload as {update_scope?:{raw_artifact_sha256?:unknown}}|undefined;
+ const rawSha=metadata?.update_scope?.raw_artifact_sha256;
+ await verifyAMOCRPublicationTransition(client,previous.rows[0]?.publication_id??null,id,typeof rawSha==='string'?rawSha:undefined,undefined,options.requirePublished===true);
  await publishVisibility(client,id,actor);
- const previous=await client.query('SELECT publication_id FROM current_publication WHERE singleton=true');
  await client.query('INSERT INTO current_publication(singleton,publication_id) VALUES(true,$1) ON CONFLICT(singleton) DO UPDATE SET publication_id=excluded.publication_id',[id]);
  await client.query('INSERT INTO publication_events(publication_id,previous_id,actor_id,actor_type,reason) VALUES($1,$2,$3,$4,$5)',[id,previous.rows[0]?.publication_id??null,actor.id,actor.actor_type,actor.reason]);
+ await options.beforeCommit?.(client,{id,previous_id:previous.rows[0]?.publication_id??null});
  await client.query('COMMIT');return{id,previous_id:previous.rows[0]?.publication_id??null};
  }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
 }
@@ -110,7 +118,7 @@ export async function importBundle(bundle:Bundle,options:{sha256?:string;makeDef
  SELECT $1,x.id,x.uf,x.curriculum_id,x.source_id,x.code,x.text,x.normalized_text,x.kind,x.positions,x.evidence,x.payload FROM jsonb_to_recordset($2::jsonb) AS x(id text,uf text,curriculum_id text,source_id text,code text,text text,normalized_text text,kind text,positions jsonb,evidence jsonb,payload jsonb)`,[bundle.id,JSON.stringify(chunk.map(item=>({...item,normalized_text:normalize(item.text),payload:item})))]);}
  for(let offset=0;offset<bundle.relations.length;offset+=500){const chunk=bundle.relations.slice(offset,offset+500);await client.query(`INSERT INTO relations(publication_id,id,relation_type,origin,technical_validation_status,pedagogical_review_status,publication_status,payload) SELECT $1,x.id,x.relation_type,x.origin,x.technical_validation_status,x.pedagogical_review_status,x.publication_status,x.payload FROM jsonb_to_recordset($2::jsonb) AS x(id text,relation_type text,origin text,technical_validation_status text,pedagogical_review_status text,publication_status text,payload jsonb)`,[bundle.id,JSON.stringify(chunk.map(r=>({...r,payload:r})))]);const members=chunk.flatMap(r=>r.members.map(m=>({...m,relation_id:r.id})));await client.query(`INSERT INTO relation_members(publication_id,relation_id,item_id,role,scope) SELECT $1,x.relation_id,x.item_id,x.role,x.scope FROM jsonb_to_recordset($2::jsonb) AS x(relation_id text,item_id text,role text,scope text)`,[bundle.id,JSON.stringify(members)]);}
  }
- if(options.makeDefault){await publishVisibility(client,bundle.id,{id:'data-import',actor_type:'automated',reason:'Importação explícita e validada; exposição pública do snapshot. Não constitui revisão pedagógica.'});const previous=await client.query('SELECT publication_id FROM current_publication WHERE singleton=true');await client.query('INSERT INTO current_publication(singleton,publication_id) VALUES(true,$1) ON CONFLICT(singleton) DO UPDATE SET publication_id=excluded.publication_id',[bundle.id]);if(previous.rows[0]?.publication_id!==bundle.id)await client.query('INSERT INTO publication_events(publication_id,previous_id,actor_id,actor_type,reason) VALUES($1,$2,$3,$4,$5)',[bundle.id,previous.rows[0]?.publication_id??null,'data-import','automated','Importação validada por schema e integridade referencial. Não constitui revisão pedagógica.']);}
+ if(options.makeDefault){const previous=await client.query('SELECT publication_id FROM current_publication WHERE singleton=true FOR UPDATE');const metadata=bundle as unknown as {update_scope?:{raw_artifact_sha256?:unknown}};const rawSha=metadata.update_scope?.raw_artifact_sha256;await verifyAMOCRPublicationTransition(client,previous.rows[0]?.publication_id??null,bundle.id,typeof rawSha==='string'?rawSha:undefined);await publishVisibility(client,bundle.id,{id:'data-import',actor_type:'automated',reason:'Importação explícita e validada; exposição pública do snapshot. Não constitui revisão pedagógica.'});await client.query('INSERT INTO current_publication(singleton,publication_id) VALUES(true,$1) ON CONFLICT(singleton) DO UPDATE SET publication_id=excluded.publication_id',[bundle.id]);if(previous.rows[0]?.publication_id!==bundle.id)await client.query('INSERT INTO publication_events(publication_id,previous_id,actor_id,actor_type,reason) VALUES($1,$2,$3,$4,$5)',[bundle.id,previous.rows[0]?.publication_id??null,'data-import','automated','Importação validada por schema e integridade referencial. Não constitui revisão pedagógica.']);}
  await client.query('COMMIT');return{id:bundle.id,sha256:digest,already_imported,item_count:bundle.items.length};
  }catch(e){await client.query('ROLLBACK');throw e;}finally{client.release();}
 }

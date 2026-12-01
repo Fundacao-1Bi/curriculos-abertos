@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { migrate } from '../scripts/migrate';
 import { pool } from '../src/db/client';
 import { importBundle,setDefaultPublication,validateBundle } from '../src/domain/publication';
+import { publishVisibility } from '../src/domain/visibility';
 import { searchLearnings,getLearning,batchLearnings,listUfs,listCurricula,getStructure,listSources,getSource,listPublications,coverage,listRelations,panorama,compare,analyses,exportData } from '../src/domain/service';
 import { csvCell } from '../src/domain/normalize';
 import { testDatabaseName } from './domain-safety';
@@ -49,6 +50,31 @@ test('immutable import, snapshot pinning and auditable rollback',{skip:!allowed}
  await setDefaultPublication('test-publication-1',{id:'test-runner',actor_type:'automated',reason:'Controlled rollback test'});assert.equal((await getLearning('sp-a')).publication,'test-publication-1');assert.equal((await listPublications()).total,2);assert.ok(!(await listPublications()).data.some(x=>x.id.includes('-slice-')));
  const events=await pool.query("SELECT actor_type FROM publication_events WHERE actor_id='test-runner'");assert.equal(events.rows[0].actor_type,'automated');
  await migrate();
+});
+
+test('concurrent identical revision prepares take their repeatable-read snapshots after the writer lock',{skip:!allowed},async()=>{
+ const {prepareRelationalRevision}=await import('../src/domain/revisions');
+ const meta={id:'test-relational-revision-concurrent',created_at:'2026-10-28T04:30:00Z',extraction_revision:'test-curation',mapping_revision:'test-curation'};
+ const changes=[{entity:'item' as const,record_id:'sp-a',text:'Transcrição concorrente idempotente.',reason:'Regressão de concorrência no banco isolado.',actor_id:'automated-test-runner',actor_type:'automated' as const,at:'2026-10-28T04:30:00Z'}];
+ const blocker=await pool.connect();let blockerTransaction=false;let concurrent:Promise<Awaited<ReturnType<typeof prepareRelationalRevision>>[]>|undefined;let waiting=0;
+ try{
+  await blocker.query('BEGIN');blockerTransaction=true;await blocker.query('SELECT pg_advisory_xact_lock(81726354)');
+  concurrent=Promise.all([prepareRelationalRevision(bundle.id,changes,meta),prepareRelationalRevision(bundle.id,changes,meta)]);
+  const deadline=Date.now()+10_000;
+  while(Date.now()<deadline){
+   waiting=(await pool.query("SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND (query LIKE '%pg_advisory_lock(81726354)%' OR query LIKE '%pg_advisory_xact_lock(81726354)%')")).rows[0].n;
+   if(waiting>=2)break;
+   await new Promise(resolve=>setTimeout(resolve,25));
+  }
+ }finally{
+  if(blockerTransaction){try{await blocker.query('ROLLBACK');}catch{}}
+  blocker.release();
+ }
+ assert.ok(concurrent);
+ const results=await concurrent;
+ assert.equal(waiting,2,'Both prepares must be queued behind the test-owned writer lock before it is released.');
+ assert.deepEqual(results.map(result=>result.already_imported).sort(),[false,true]);
+ assert.equal(results[0].sha256,results[1].sha256);
 });
 
 test('positionless items remain unknown and enter year filters only through explicit option and documented source context',{skip:!allowed},async()=>{
@@ -188,4 +214,35 @@ test('documented age months intersect inclusive headers without inferring macro 
  assert.notEqual(exported.id,edition.id);assert.equal(exported.parent_publication,edition.id);assert.equal(exported.publication_kind,'filtered_export');assert.equal(exported.national_release_ready,false);
  assert.equal(exported.export_manifest.matched_item_count,1);assert.deepEqual(new Set(exported.items.map((row:Learning)=>row.id)),new Set([early.id,'br-a']));assert.deepEqual(exported.relations.map((row:{id:string})=>row.id),['age-reference']);assert.equal(exported.sources.length,2);assert.ok(exported.coverage.every((row:{ready:boolean;reconciled:boolean;export_scope:string})=>row.ready===false&&row.reconciled===false&&row.export_scope));validateBundle(exported);
  const csv=await exportData({publication:edition.id,age_months:'0-6'},'csv');assert.equal(csv.data.record_count,1);assert.equal(csv.data.manifest.source_count,2);assert.match(csv.data.content,/Recorte; cobertura nacional/);
+});
+
+
+test('age group opt-in includes only unknown labels and respects source stage', {skip:!allowed},async()=>{
+ const positioned=(id:string,group:string|null,label:string|null,stage:'EI'|'EF'='EI'):Learning=>({...item(id,'SP','AGE-GROUP-'+id,null,'TEST FIXTURE — grupo '+id),positions:[{stage,component:null,area:null,years:null,year_label:null,age_group:group,age_label:label,period:null}]});
+ const match=positioned('age-group-match','BEBÊS',null),labelMatch=positioned('age-label-match',null,'Bebês'),unknown=positioned('age-group-unknown',null,null),mismatch=positioned('age-group-other','CRIANÇAS PEQUENAS',null),wrongStage=positioned('age-group-wrong-stage',null,null,'EF');
+ const empty={...item('age-group-empty','SP','AGE-GROUP-EMPTY',null,'TEST FIXTURE — grupo desconhecido'),positions:[]};
+ const edition={...bundle,id:'test-age-group-unknown-opt-in',sources:bundle.sources.map(source=>source.uf==='SP'?{...source,stages:['EI'] as ('EI'|'EF')[]}:source),items:[match,labelMatch,unknown,mismatch,empty],relations:[]};
+ // The differing stage is tested by a second source with that stage so bundle validation remains valid.
+ const efSource={...bundle.sources.find(source=>source.uf==='SP')!,id:'test-age-group-ef',stages:['EF'] as ('EI'|'EF')[]};
+ edition.sources.push(efSource);const efItem={...wrongStage,source_id:efSource.id,curriculum_id:efSource.id,evidence:wrongStage.evidence.map(e=>({...e,source_id:efSource.id}))};edition.items.push(efItem,{...efItem,id:'age-group-empty-wrong-stage',positions:[]});
+ await importBundle(edition,{makeDefault:false});
+ const q={publication:edition.id,uf:'SP',stage:'EI',age_group:'bebes'};
+ assert.deepEqual(new Set((await searchLearnings(q)).data.map(row=>row.id)),new Set([match.id,labelMatch.id]));
+ assert.deepEqual(new Set((await searchLearnings({...q,include_unknown_positions:true})).data.map(row=>row.id)),new Set([match.id,labelMatch.id,unknown.id,empty.id]));
+});
+
+test('year filter includes empty years only when unknown positions are requested',{skip:!allowed},async()=>{
+ const local:Bundle={...bundle,id:'test-empty-years',items:[
+  {...item('year-empty','SP','TEST-EMPTY',[],'Ano desconhecido na fonte.'),positions:[{stage:'EF',component:'Matemática',area:null,years:[],year_label:null,age_group:null,period:null}]},
+  item('year-null','SP','TEST-NULL',null,'Ano não informado.'),
+  item('year-match','SP','TEST-MATCH',[7],'Ano documentado.'),
+  item('year-other','SP','TEST-OTHER',[8],'Outro ano documentado.'),
+ ],relations:[],coverage:[]};
+ await importBundle(local,{makeDefault:false});
+ const client=await pool.connect();
+ try{await client.query('BEGIN');await publishVisibility(client,local.id,{id:'test-runner',actor_type:'automated',reason:'Publicação isolada para teste de filtro'});await client.query('COMMIT');}
+ catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+ const q={publication:local.id,uf:'SP',stage:'EF',year:'7'};
+ assert.deepEqual((await searchLearnings(q)).data.map(row=>row.id),['year-match']);
+ assert.deepEqual(new Set((await searchLearnings({...q,include_unknown_positions:true})).data.map(row=>row.id)),new Set(['year-empty','year-null','year-match']));
 });

@@ -54,7 +54,9 @@ As tabelas Better Auth são migradas pelo projeto. Sessões duram oito horas, co
 
 Na administração: consulte a fonte, confira o ID e os localizadores; crie rascunho a partir de snapshot; registre correção de transcrição ou aceite/rejeição/contestação de relação com justificativa; valide tecnicamente; prepare snapshot imutável; publique como padrão. É possível reverter o padrão para um snapshot já publicado sem apagar histórico. A reversão rejeita candidatos preparados. Correções não fingem que a secretaria mudou o currículo. A origem das relações não muda com a aceitação. Validação técnica e revisão automatizada não constituem homologação pedagógica humana.
 
-Para uma nova ingestão, o administrador inicia o job em **Trabalhos de processamento** e acompanha o resultado persistente. O worker confere o checkpoint e o SHA do artefato daquele mesmo job e importa o candidato em estado preparado, sem mudar o padrão. Em **Candidatos de ingestão**, selecione a edição, confira metadados, fontes, itens e evidências na prévia autenticada; registre justificativa e use **Validar candidato**, seguido de **Publicar candidato**. Esse fluxo não exige inventar uma correção de texto. Antes da publicação explícita, API pública, MCP e downloads não revelam o candidato. A validação técnica verifica integridade e referências; a prontidão nacional exige o gate documental separado.
+Antes de reverter, confira e confirme na tela a publicação padrão atual e selecione o snapshot histórico. A API administrativa exige `expected_current_publication` e `expected_current_event_id` obtidos no mesmo retorno de `GET /api/admin/overview` (o evento pode ser `null` quando ainda não há eventos). Se o padrão ou o evento mudou desde a consulta, inclusive se o padrão voltou ao mesmo ID, a operação retorna 409 sem alterar a publicação. Atualize, confira novamente e decida se ainda deseja reverter. Clientes antigos que omitirem esses campos recebem 422 e precisam ser atualizados.
+
+Para reprocessar uma fonte documental pelo fluxo legado, o administrador informa o ID da fonte e inicia o job em **Trabalhos de processamento** e acompanha o resultado persistente. O worker confere o checkpoint e o SHA do artefato daquele mesmo job e importa o candidato em estado preparado, sem mudar o padrão. Em **Candidatos de ingestão**, selecione a edição, confira metadados, fontes, itens e evidências na prévia autenticada; registre justificativa e use **Validar candidato**, seguido de **Publicar candidato**. Esse fluxo não exige inventar uma correção de texto. Antes da publicação explícita, API pública, MCP e downloads não revelam o candidato. A validação técnica verifica integridade e referências; a prontidão nacional exige o gate documental separado.
 
 Contribuições públicas entram em fila privada persistente e não alteram dados públicos diretamente. Uma decisão de contribuição não publica texto; o responsável deve preparar uma nova revisão. Contatos não são coletados nesse formulário. Eventos de auditoria mostram ator, tipo real, data, antes/depois e justificativa.
 
@@ -62,7 +64,7 @@ Contribuições públicas entram em fila privada persistente e não alteram dado
 
 ```
 make data-ingest
-make data-ingest SOURCE=ID_DA_FONTE
+make data-import
 make sources-check
 make sources-check SOURCE=ID_DA_FONTE
 make logs

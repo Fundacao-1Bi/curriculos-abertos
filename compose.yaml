@@ -21,6 +21,7 @@ x-common-env: &common-env
   PUBLIC_RATE_LIMIT: ${PUBLIC_RATE_LIMIT:-120}
   EXPORT_RATE_LIMIT: ${EXPORT_RATE_LIMIT:-10}
   MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-localhost:3000,127.0.0.1:3000}
+  CANDIDATE_RECONCILIATION_ROOT: ${CANDIDATE_RECONCILIATION_ROOT:-}
 services:
   db:
     image: ${POSTGRES_IMAGE:-postgres:17.11-bookworm}
@@ -39,6 +40,7 @@ services:
   app:
     build:
       context: .
+      target: production
       args:
         NODE_IMAGE: ${NODE_IMAGE:-node:22.23.4-bookworm-slim}
     image: curriculos-abertos:${RELEASE_TAG:-local}
@@ -65,6 +67,7 @@ services:
     image: curriculos-abertos:${RELEASE_TAG:-local}
     build:
       context: .
+      target: production
       args:
         NODE_IMAGE: ${NODE_IMAGE:-node:22.23.4-bookworm-slim}
     command: ["npm", "run", "worker"]

@@ -1,0 +1,25 @@
+services:
+  app:
+    environment:
+      TRUST_PROXY: "true"
+    volumes:
+      - "${DEPLOY_DATA:?}:/app/data:ro"
+  worker:
+    volumes:
+      - "${DEPLOY_DATA:?}:/app/data"
+      - "/opt/curriculos/shared/raw:/app/data/raw"
+      - "/opt/curriculos/shared/extracted:/app/data/extracted"
+  gateway:
+    image: caddy:2.10.2-alpine
+    network_mode: host
+    restart: unless-stopped
+    environment:
+      PUBLIC_DOMAIN: "${PUBLIC_DOMAIN:?}"
+    volumes:
+      - "./infra/production/Caddyfile:/etc/caddy/Caddyfile:ro"
+      - "/opt/curriculos/shared/caddy-data:/data"
+      - "/opt/curriculos/shared/caddy-config:/config"
+    logging:
+      options:
+        max-size: 10m
+        max-file: "3"

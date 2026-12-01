@@ -1,5 +1,62 @@
 import Link from 'next/link';
-import { listUfs, listPublications } from '@/domain/service';
-import { rows, number, format, date, string, Publication, Notice, url } from '@/components/view';
-export const dynamic='force-dynamic';
-export default async function Home(){const result=await listUfs();const ufs=rows(result.data);const publications=await listPublications({publication:result.publication});const current=rows(publications.data).find(p=>p.id===result.publication);const ready=ufs.filter(u=>u.ready===true).length;const itemCount=ufs.reduce((sum,u)=>sum+number(u.item_count),0);const sourceCount=ufs.reduce((sum,u)=>sum+number(u.source_count),0);return <><section className="hero"><div><span className="eyebrow">Um atlas aberto da educação brasileira</span><h1>Os currículos.<br/>As conexões.<br/><em>Uma leitura aberta.</em></h1><p className="lead">Explore aprendizagens curriculares, confira os documentos de origem e encontre relações entre as UFs e a BNCC.</p><form className="hero-search" action="/buscar" role="search"><label className="sr-only" htmlFor="home-search">Código, trecho ou tema</label><input id="home-search" name="q" placeholder="Busque um código, trecho ou tema" type="search"/><input type="hidden" name="publication" value={result.publication}/><button type="submit">Explorar <span aria-hidden="true">↗</span></button></form></div><aside className="hero-aside"><span className="big-number">{format(ufs.length)}</span><p>unidades federativas<br/>no catálogo nacional</p><p className="mini-rule">Uma leitura com contexto.<br/>Uma fonte para cada afirmação.<br/>Uma versão para cada consulta.</p></aside></section><div className="stats"><div className="stat"><strong>{format(itemCount)}</strong><span>itens locais estruturados</span></div><div className="stat"><strong>{format(sourceCount)}</strong><span>fontes locais inventariadas</span></div><div className="stat"><strong>{format(ready)} / {format(ufs.length)}</strong><span>UFs com aceite nacional atendido</span></div><div className="stat"><strong>{current?date(current.created_at):'—'}</strong><span>publicação consultada</span></div></div><Publication id={result.publication}/>{ready<27?<div className="section"><Notice title="Cobertura em construção">A publicação reúne o conteúdo efetivamente processado. {ready} de 27 UFs atendem a todos os critérios de completude e reconciliação. Partes pendentes permanecem identificadas; elas não representam ausência de aprendizagem no currículo. <Link href={url('/analises',{publication:result.publication})}>Consultar cobertura e pendências →</Link></Notice></div>:null}<section className="section" aria-labelledby="catalogo"><div className="section-heading"><div><span className="eyebrow">01 / Territórios e referenciais</span><h2 id="catalogo">Escolha por onde começar.</h2></div><p>Selecione uma UF para consultar suas fontes, etapas, componentes e aprendizagens disponíveis.</p></div><div className="uf-grid">{ufs.map(u=><Link className="uf-card" key={string(u.uf)} href={url('/ufs/'+string(u.uf),{publication:result.publication})}><span className="uf">{string(u.uf)}</span><span aria-hidden="true" className="arrow">↗</span><span className="uf-name">{string(u.name)}</span><span className="uf-count">{format(u.item_count)} itens · {format(u.source_count)} fontes</span><span className="uf-status">{u.ready===true?'Cobertura reconciliada':'Consulte as pendências de cobertura'}</span></Link>)}</div></section><section className="path-grid" aria-label="Outras formas de explorar"><article className="path-card"><span className="number">02 / CONEXÕES</span><h3>Leia lado a lado.</h3><p>Compare duas ou três UFs com os mesmos filtros e confira redações, contextos e referências comuns.</p><Link href={url('/comparar',{publication:result.publication})}>Abrir o comparador ↗</Link></article><article className="path-card"><span className="number">03 / EVIDÊNCIAS</span><h3>Volte à fonte.</h3><p>Encontre os documentos, as edições consultadas, os localizadores e as condições conhecidas de reutilização.</p><Link href={url('/fontes',{publication:result.publication})}>Consultar fontes ↗</Link></article><article className="path-card"><span className="number">04 / DADOS ABERTOS</span><h3>Leve a pesquisa adiante.</h3><p>Use os mesmos registros por download, API ou MCP. A leitura pública funciona sem conta e sem modelo pago de IA.</p><Link href={url('/desenvolvedores',{publication:result.publication})}>Integrar os dados ↗</Link></article></section></>}
+import { listUfs } from '@/domain/service';
+import { queryFrom, url, type SearchParams } from '@/components/view';
+import styles from './catalogue.module.css';
+
+export const dynamic = 'force-dynamic';
+
+const regions = {
+  Norte: ['AC', 'AP', 'AM', 'PA', 'RO', 'RR', 'TO'],
+  Nordeste: ['AL', 'BA', 'CE', 'MA', 'PB', 'PE', 'PI', 'RN', 'SE'],
+  'Centro-Oeste': ['DF', 'GO', 'MT', 'MS'],
+  Sudeste: ['ES', 'MG', 'RJ', 'SP'],
+  Sul: ['PR', 'RS', 'SC'],
+};
+
+export default async function Home({ searchParams }: { searchParams: SearchParams }) {
+  const { publication } = await queryFrom(searchParams);
+  const result = await listUfs({ publication });
+  const edition = { publication: result.publication };
+
+  return <>
+    <section className={styles.intro}>
+      <div>
+        <h1>Encontre uma aprendizagem</h1>
+        <p>Consulte a BNCC e os currículos dos estados e do Distrito Federal.</p>
+        <form className={styles.search} action="/buscar" role="search">
+          <label className="sr-only" htmlFor="home-search">Código, trecho ou tema</label>
+          <input id="home-search" name="q" type="search" placeholder="Código, trecho ou tema" />
+          <input type="hidden" name="publication" value={result.publication} />
+          <button type="submit">Buscar</button>
+        </form>
+      </div>
+      <nav className={styles.stages} aria-labelledby="etapa">
+        <h2 id="etapa">Consultar por etapa</h2>
+        <ul>
+          <li><Link href={url('/buscar', edition, { stage: 'EI' })}>Educação Infantil</Link></li>
+          <li><Link href={url('/buscar', edition, { stage: 'EF' })}>Ensino Fundamental</Link></li>
+          <li><Link href={url('/ensino-medio', edition)}>Ensino Médio</Link></li>
+        </ul>
+      </nav>
+    </section>
+    <section className={styles.directory} aria-labelledby="estados">
+      <div className={styles.directoryHeading}>
+        <h2 id="estados">Currículos por estado</h2>
+        <Link href={url('/buscar', edition, { uf: 'BR' })}>Consultar a BNCC</Link>
+      </div>
+      <div className={styles.regions}>
+        {Object.entries(regions).map(([region, codes]) => <section key={region}>
+          <h3>{region}</h3>
+          <ul>{result.data.filter(state => codes.includes(state.uf))
+            .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
+            .map(state => <li key={state.uf}>
+              <Link href={url('/ufs/' + state.uf, edition)}>
+                <span>{state.name}{state.item_count === 0 && <small>Sem registros nesta edição</small>}</span>
+                <abbr aria-hidden="true">{state.uf}</abbr>
+              </Link>
+            </li>)}</ul>
+        </section>)}
+      </div>
+    </section>
+  </>;
+}
