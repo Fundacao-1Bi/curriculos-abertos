@@ -12,6 +12,11 @@ Parameters:
     Type: String
     Default: curriculos-abertos.fundacao1bi.com.br
     AllowedPattern: '[a-z0-9-]+(\.[a-z0-9-]+)+'
+  PublicTargetIPv4:
+    Type: String
+    Default: ''
+    AllowedPattern: '([0-9]{1,3}(\.[0-9]{1,3}){3})?'
+    Description: Static IPv4 of the Lightsail production host. An empty value targets the retained EC2 host.
   InstanceType:
     Type: String
     Default: t3.large
@@ -19,6 +24,9 @@ Parameters:
   AmiId:
     Type: AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>
     Default: /aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-x86_64
+
+Conditions:
+  UseLightsailAddress: !Not [!Equals [!Ref PublicTargetIPv4, '']]
 
 Resources:
   ReleaseStorage:
@@ -193,7 +201,7 @@ Resources:
       Name: !Ref DomainName
       Type: A
       TTL: '60'
-      ResourceRecords: [!GetAtt Host.PublicIp]
+      ResourceRecords: [!If [UseLightsailAddress, !Ref PublicTargetIPv4, !GetAtt Host.PublicIp]]
   SnapshotRole:
     Type: AWS::IAM::Role
     Properties:

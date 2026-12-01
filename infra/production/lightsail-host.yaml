@@ -1,0 +1,84 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Lightsail production host for Curriculos Abertos, with a static address.
+
+Parameters:
+  InstanceName:
+    Type: String
+    Default: curriculos-abertos-lightsail-production
+  StaticIpName:
+    Type: String
+    Default: curriculos-abertos-lightsail-production-ip
+  AvailabilityZone:
+    Type: AWS::EC2::AvailabilityZone::Name
+    Default: us-east-1a
+  BundleId:
+    Type: String
+    Default: medium_3_0
+    Description: Linux plan with 2 vCPUs, 4 GB memory, 80 GB disk and public IPv4.
+  BlueprintId:
+    Type: String
+    Default: amazon_linux_2023
+  KeyPairName:
+    Type: String
+    Default: ''
+    Description: Optional name of an existing Lightsail key pair for first-time registration.
+  BootstrapSshCidr:
+    Type: String
+    Default: ''
+    AllowedPattern: '(?:[0-9]{1,3}(?:\.[0-9]{1,3}){3}/32)?'
+    Description: Leave empty after the host is available in Systems Manager.
+
+Conditions:
+  UseBootstrapKeyPair: !Not [!Equals [!Ref KeyPairName, '']]
+  AllowBootstrapSsh: !Not [!Equals [!Ref BootstrapSshCidr, '']]
+
+Resources:
+  Host:
+    Type: AWS::Lightsail::Instance
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      InstanceName: !Ref InstanceName
+      AvailabilityZone: !Ref AvailabilityZone
+      BundleId: !Ref BundleId
+      BlueprintId: !Ref BlueprintId
+      KeyPairName: !If [UseBootstrapKeyPair, !Ref KeyPairName, !Ref 'AWS::NoValue']
+      Networking:
+        Ports:
+          - FromPort: 80
+            ToPort: 80
+            Protocol: tcp
+            Cidrs: ['0.0.0.0/0']
+          - FromPort: 443
+            ToPort: 443
+            Protocol: tcp
+            Cidrs: ['0.0.0.0/0']
+          - !If
+            - AllowBootstrapSsh
+            - FromPort: 22
+              ToPort: 22
+              Protocol: tcp
+              Cidrs: [!Ref BootstrapSshCidr]
+            - !Ref 'AWS::NoValue'
+      AddOns:
+        - AddOnType: AutoSnapshot
+          AutoSnapshotAddOnRequest:
+            SnapshotTimeOfDay: '05:00'
+      Tags:
+        - {Key: Project, Value: curriculos-abertos}
+        - {Key: Environment, Value: production}
+  HostStaticIp:
+    Type: AWS::Lightsail::StaticIp
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      StaticIpName: !Ref StaticIpName
+      AttachedTo: !Ref Host
+
+Outputs:
+  LightsailInstanceName:
+    Value: !Ref InstanceName
+  StaticIpName:
+    Value: !Ref StaticIpName
+  PublicIP:
+    Value: !GetAtt HostStaticIp.IpAddress

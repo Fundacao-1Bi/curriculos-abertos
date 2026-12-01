@@ -1,0 +1,9 @@
+[Unit]
+Description=Mede a capacidade do Currículos Abertos a cada cinco minutos
+
+[Timer]
+OnCalendar=*-*-* *:00/5:20 UTC
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

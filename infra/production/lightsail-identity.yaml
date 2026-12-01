@@ -1,0 +1,72 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Temporary service credentials for the Curriculos Abertos Lightsail host.
+
+Parameters:
+  ReleaseBucketName:
+    Type: String
+    Description: Existing private bucket with release artefacts and production backups.
+    AllowedPattern: '[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]'
+  MetricsNamespace:
+    Type: String
+    Default: CurriculosAbertos/Production
+    AllowedPattern: '[A-Za-z0-9][A-Za-z0-9._/-]{0,254}'
+
+Resources:
+  HybridRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: Systems Manager hybrid node role for the standalone Lightsail host.
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: ssm.amazonaws.com}
+            Action: 'sts:AssumeRole'
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+              ArnLike:
+                aws:SourceArn: !Sub 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:*'
+      ManagedPolicyArns:
+        - !Sub 'arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore'
+      Policies:
+        - PolicyName: LightsailRuntime
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Sid: ReadReleases
+                Effect: Allow
+                Action: ['s3:GetObject', 's3:GetObjectVersion']
+                Resource:
+                  - !Sub 'arn:${AWS::Partition}:s3:::${ReleaseBucketName}/releases/*/code.tar.gz'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${ReleaseBucketName}/releases/*/catalog.tar.gz'
+                  - !Sub 'arn:${AWS::Partition}:s3:::${ReleaseBucketName}/releases/*/release.json'
+              - Sid: ProductionBackups
+                Effect: Allow
+                Action: ['s3:GetObject', 's3:GetObjectVersion', 's3:PutObject', 's3:AbortMultipartUpload']
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${ReleaseBucketName}/backups/production/*'
+              - Sid: PublishCapacityMetrics
+                Effect: Allow
+                Action: 'cloudwatch:PutMetricData'
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    cloudwatch:namespace: !Ref MetricsNamespace
+                    aws:RequestedRegion: !Ref AWS::Region
+              - Sid: ReadLightsailBurstCapacity
+                Effect: Allow
+                Action: 'lightsail:GetInstanceMetricData'
+                Resource: '*'
+                Condition:
+                  StringEquals:
+                    aws:RequestedRegion: !Ref AWS::Region
+      Tags:
+        - {Key: Project, Value: curriculos-abertos}
+        - {Key: Environment, Value: production}
+
+Outputs:
+  HybridRoleName:
+    Description: IAM role to pass when creating a single-use Systems Manager activation.
+    Value: !Ref HybridRole
+  HybridRoleArn:
+    Value: !GetAtt HybridRole.Arn

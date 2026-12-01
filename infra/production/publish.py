@@ -98,7 +98,7 @@ def main():
     args = parser.parse_args()
     if not re.fullmatch("[a-f0-9]{40}", args.sha) or run("git", "rev-parse", args.sha + "^{commit}") != args.sha:
         parser.error("--sha must identify a committed revision by its full hash")
-    if not re.fullmatch(r"i-[a-f0-9]{8,17}", args.instance_id):
+    if not re.fullmatch(r"(?:i-[a-f0-9]{8,17}|mi-[a-f0-9]{17})", args.instance_id):
         parser.error("Invalid instance ID")
     if not all(re.fullmatch(r"[a-z0-9][a-z0-9.-]+[a-z0-9]", s) for s in (args.bucket, args.domain)):
         parser.error("Invalid bucket or domain")
