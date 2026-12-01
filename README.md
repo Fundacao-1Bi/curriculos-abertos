@@ -4,6 +4,10 @@ Consulta e integração de referenciais curriculares brasileiros, com portal em 
 
 O catálogo reúne os referenciais estaduais das 27 UFs. O Ensino Fundamental e o Ensino Médio partem de 54 arquivos estaduais e incluem capacidades, habilidades e objetivos com ou sem código impresso. A Educação Infantil reúne registros do acervo anterior e transcrições dos organizadores estaduais. As entradas estaduais e as tabelas de referência da BNCC estão em `data/catalogo/`. As associações e os localizadores disponíveis acompanham os registros. O [histórico das edições](docs/data-pipeline.md) descreve as incorporações e os limites documentais.
 
+## Acesso público
+
+O portal está em [curriculos-abertos.fundacao1bi.com.br](https://curriculos-abertos.fundacao1bi.com.br). A [prontidão da instalação](https://curriculos-abertos.fundacao1bi.com.br/api/ready) identifica a edição ativa. Consulte o [manual da implantação na AWS](infra/production/README.md) para publicar uma revisão ou recuperar o serviço.
+
 ## Executar
 
 Para usar a edição nacional deste checkpoint em um clone novo, recupere primeiro os insumos privados seguindo as instruções de [restauração do catálogo](docs/restaurar-catalogo-nacional.md). O bootstrap lê o manifesto indicado em `data/bundles/latest.json` e os arquivos de dados referenciados por ele.

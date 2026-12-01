@@ -1,0 +1,11 @@
+[Unit]
+Description=Verify and upload a private backup of Currículos Abertos
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/curriculos/shared/host-backup.sh
+TimeoutStartSec=2h
+UMask=0077
