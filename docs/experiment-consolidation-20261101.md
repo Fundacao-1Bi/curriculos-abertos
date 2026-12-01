@@ -1,3 +1,11 @@
+> **Entrada atual da beta progressiva:** para continuar a partir de SP + PA + CE (3/27), use a [retomada Luna de 08/11](long-run-luna-20261108.md). Este documento conserva o papel histórico e as provas do artefato que descreve.
+
+> **Continuação unificada em 05/11/2026:** use [a base comum](common-base-consolidation-20261105.md) e [o ponteiro pinado](../data/bundles/continuation.json). As identidades e contagens abaixo são históricas; a nova base preserva ECA/ca41 e confirma SP em 1/27 no gate integral atual. Esta atualização orienta próximas runs e não interrompe execuções alheias.
+
+> **Revisão de entrega 05/11/2026:** para a próxima rodada, aplicar [delivery-policy.md](delivery-policy.md). Priorizar deltas do núcleo curricular e avaliar separadamente os perfis progressivo e integral; contexto editorial agrupado e elementos decorativos não bloqueiam a beta. As identidades, hashes, linhagem, decisões de preservação e evidências históricas abaixo continuam válidas nos respectivos snapshots. A política nova não promove nenhum candidato nem converte resultado integral histórico em aprovação progressiva.
+
+> **Atualização 03/11/2026 — SP:** consulte [o checkpoint operacional](sp-checkpoint.md). O checkpoint operacional foi fechado na continuação de 03/11; os registros abaixo permanecem como histórico.
+
 # Consolidação dos experimentos — 01/11/2026
 
 Inventário documental de retomada, sem extração, build, exportação, alteração de

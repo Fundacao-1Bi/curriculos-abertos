@@ -49,3 +49,35 @@ Os outputs ficam em `var/` do storage selecionado, por publicação atômica/exc
 A orquestração deve preservar `original_raw_receipt` e `effective_raw_receipt`, fixar os arquivos/SHAs das CLIs, os fingerprints dos produtores e os arquivos de worker/compositor. O digest do objeto inteiro participa da identidade e do header global junto ao digest dos eventos. Uma avaliação sem ledgers pode resultar em `technical_stage=null` explícito, sem fabricar eventos ou alterar o RAW.
 
 O complemento PI foi verificado em `var/technical-pi-real/`: seis migrações de ID/localizador atuais no BASE, todas com corpo, código, kind, posição e pai preservados, sem correção redacional. Com os quatro Sources anteriores, a prova observada soma 24 migrações de ID e uma correção textual same-ID. Isso não mede o delta inteiro das fontes nem reduz automaticamente o contador de pendências do preflight histórico.
+
+
+## Rota privada de deltas SE EM — 16/11/2026
+
+A entrada fixa `scripts/qa-se-em-receipt-run.ts --owner RESPONSAVEL` usa
+`QaExecutor.createIsolatedSeReceipt`, o worker autenticado
+`pipeline/qa_se_em_delta_worker.py` e o produtor
+`pipeline/se_em_delta_receipt_producer.py`. Ela materializa os onze patches
+EM revisados do pacote v9 de SE contra a base PB pinada, após comprovar a
+portabilidade por fontes, descritores e hashes exatos das coleções. O hash
+global de cada publicação incorpora metadados; sua mudança não equivale a
+mudança dos itens. Cada identidade global permanece validada separadamente.
+
+A rota usa lease, watchdog, ambiente limitado, journal anterior à alocação,
+claim e verificação final do plano. Não possui callback arbitrário, seletor de
+base ou acesso Docker/SQL. A admissão específica conserva a fixture histórica
+não reconciliada e continua bloqueando outros QAs. As recusas antes de claim
+exigem retenção supervisionada com backup do ledger e prova de ausência,
+sem inventar liberação de barreira nem editar o ledger manualmente.
+
+O recibo contém toda a fonte SE alvo e o contexto BR necessário, com relações
+incidentes exatas. Ele não é um corpus nacional, censo, amostra sucessora ou
+aprovação. `scripts/prepare-se-em-delta-composition.py` exige recibo ligado a
+QA concluído, prepara preimages/postimages para o compositor existente e
+arquiva/invalida as três amostras históricas tocadas pelos patches. As treze
+observações não tocadas continuam preservadas; nenhuma é promovida a nova
+aprovação por flag. O compositor nacional faz seu próprio preflight global e
+prova de preservação fora do alvo antes de criar sucessor privado.
+
+Esta rota não habilita a CLI genérica experimental de recibos nem a ingestão
+administrativa pelo banco. A prova de execução, o sucessor e os limites
+atuais estão no [checkpoint da long run EM](long-run-em-20261116.md).

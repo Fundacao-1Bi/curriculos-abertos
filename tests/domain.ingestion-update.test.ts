@@ -9,8 +9,10 @@ import {pool} from '../src/db/client';
 import {testDatabaseName} from './domain-safety';
 import {importBundle,setDefaultPublication} from '../src/domain/publication';
 import {getLearning,listSources,resolvePublication} from '../src/domain/service';
-import {exportIngestionBase,prepareGlobalIngestionUpdate,publishGlobalIngestionUpdate,verifyGlobalIngestionPreservation,revalidatePreparedIngestionProvenance} from '../src/domain/ingestion-update';
+import {deriveRemovedEmptyCoverageScopeProofs,exportIngestionBase,prepareGlobalIngestionUpdate,publishGlobalIngestionUpdate,verifyGlobalIngestionPreservation,revalidatePreparedIngestionProvenance} from '../src/domain/ingestion-update';
 import {writeShardedArtifact} from '../src/domain/shard-writer';
+import {loadBundleFile} from '../src/domain/bundle-file';
+import {verifyShardedPublicationInDatabase,type ShardedManifest} from '../src/domain/shards';
 import {evaluateIngestionProvenance,provenanceDigest} from '../src/domain/ingestion-provenance';
 import type {Bundle,Learning,Relation,Source} from '../src/shared/contracts';
 const allowed=process.env.DOMAIN_INTEGRATION_TEST==='1';
@@ -25,6 +27,32 @@ const reconciliation=(sourceIds:string[])=>sourceIds.map(source_id=>({source_id,
 const sharedCoverage={uf:'SP',stage:'EF',component:'Matemática',source_ids:['update-SP','update-SP-other'],expected_parts:[parts('update-SP'),parts('update-SP-other')],processed_parts:[parts('update-SP'),parts('update-SP-other')],reconciled_parts:[parts('update-SP-other')],expected_parts_count:2,processed_parts_count:2,reconciled_parts_count:1,item_count:3,ready:false,reconciled:false,pending:['Target reconciliation missing'],custom_inventory:'preserve outside source parts'};
 const outsideCoverage={uf:'RJ',stage:'EF',component:'Matemática',source_ids:['update-RJ'],expected_parts:[parts('update-RJ')],processed_parts:[parts('update-RJ')],reconciled_parts:[],item_count:1,ready:false,reconciled:false,pending:['Original documentary uncertainty'],custom_note:{preserve:true}};
 const base:Bundle={id:'ingestion-base-fixture',schema_version:'1.1.0',schema_path:'data/schema/1.1.0.json',schema_sha256:'cfe3c8cf165f34faa7aa29fda55245df4ce1bfa47d3b4c8bde15eec6f588d5df',created_at:'2026-10-28T00:00:00Z',extraction_revision:'fixture-1',mapping_revision:'fixture-1',sources,items,relations,coverage:[sharedCoverage,outsideCoverage],source_reconciliation:reconciliation(sources.map(source=>source.id)),changelog:[{type:'test_fixture'}],rights:{preserve:'unchanged outside metadata'}};
+test('removed legacy coverage is proved only by unchanged inventories, empty payload, and a current resolved receipt',()=>{
+ const targetId='legacy-sp-target',targetSource:Source={...source(targetId,'SP'),sha256:'a'.repeat(64),mandatory:true,stages:['EI'],components:['Campo A'],stage_component_inventory:{EI:['Campo A']}} as Source;
+ const currentScope={uf:'SP',stage:'EI',component:'Campo A',source_ids:[targetId],whole_sources_reconciled:[targetId],whole_sources_pending:[],reconciliation_issues:[],ready:false,reconciled:false};
+ const emId='legacy-sp-em-normative',emSource:Source={...source(emId,'SP'),mandatory:true,stages:['EM'],components:[],stage_component_inventory:{EM:[]}} as Source;
+ const emNormativeScope={uf:'SP',stage:'EM',component:null,source_ids:[emId],whole_sources_reconciled:[emId],whole_sources_pending:[],reconciliation_issues:[],ready:true,reconciled:true};
+ const legacy={uf:'SP',stage:'EI',component:null,source_ids:[],item_count:0,items_with_evidence:0,relation_count:0,expected_parts:[],expected_parts_count:0,processed_parts:[],processed_parts_count:0,reconciled_parts:[],reconciled_parts_count:0,partial_parts:[],partial_parts_count:0,critical_errors:[],learning_types:{},relations:{},relation_types:{},review_statuses:{},technical_review_statuses:{},publication_statuses:{},editions:[],ready:false,reconciled:false,national_release_ready:false,pending:['Reconciliação documental por parte não concluída','Reconciliação integral das fontes deste recorte não comprovada por inventário independente e união exata de registros/textos','Atualização de fonte exige nova reconciliação documental deste recorte.'],reconciliation_issues:[{source_id:targetId,issues:['receipt_source_artifact_or_revision_mismatch'],unaccounted_item_count:214}],whole_sources_pending:[targetId],whole_sources_reconciled:[],denominator_definition:'Legacy diagnostic row',editorial_completeness:'pending_revalidation',mapping_coverage:'pending_revalidation_after_source_update',technical_verification:'not_processed',source_update:{operation:'source_replacement',target_source_ids:[targetId],reconciliation_required:true,scope:{uf:'SP',stage:'EI',component:null}}};
+ const receipt={source_id:targetId,artifact_sha256:targetSource.sha256,record_sha256:'b'.repeat(64),whole_source_reconciled:true,own_source_reconciled:true,actual_item_count:10,accounted_item_count:10,unaccounted_item_count:0,issues:[]};
+ const input={baseCoverage:[legacy,currentScope,emNormativeScope],candidateCoverage:[currentScope,emNormativeScope],baseSources:[targetSource,emSource],candidateSources:[targetSource,emSource],targetSourceIds:[targetId],candidateSourceReconciliation:[receipt]};
+ const proof=deriveRemovedEmptyCoverageScopeProofs(input);assert.equal(proof.length,1);assert.equal(proof[0].key,JSON.stringify(['SP','EI',null]));assert.match(proof[0].base_row_sha256,/^[a-f0-9]{64}$/);assert.deepEqual(proof[0].issue_source_ids,[targetId]);assert.deepEqual(proof[0].replacement_scopes,[{key:JSON.stringify(['SP','EI','Campo A']),source_ids:[targetId]}]);
+ const negatives=[
+  {...input,baseCoverage:[{...legacy,item_count:1},currentScope]},
+  {...input,baseCoverage:[{...legacy,expected_parts:[parts(targetId)],expected_parts_count:1},currentScope]},
+  {...input,baseCoverage:[{...legacy,reconciliation_issues:[{source_id:targetId,issues:['unknown_legacy_error'],unaccounted_item_count:214}]},currentScope]},
+  {...input,candidateCoverage:[legacy,currentScope]},
+  {...input,candidateCoverage:[]},
+  {...input,candidateSources:[{...targetSource,stage_component_inventory:{EI:[]}} as Source]},
+  {...input,candidateSourceReconciliation:[{...receipt,issues:['still-failing'],unaccounted_item_count:1}]},
+  {...input,baseCoverage:[legacy,legacy,currentScope]},
+  {...input,baseCoverage:[{...legacy,uf:'RJ',source_update:{...legacy.source_update,scope:{uf:'RJ',stage:'EI',component:null}}},currentScope]},
+  {...input,baseCoverage:[{...legacy,stage:'EM',source_update:{...legacy.source_update,scope:{uf:'SP',stage:'EM',component:null}}},currentScope]},
+  {...input,candidateSourceReconciliation:[]}
+ ];
+ for(const negative of negatives)assert.deepEqual(deriveRemovedEmptyCoverageScopeProofs(negative),[]);
+ const removedNormativeEm=deriveRemovedEmptyCoverageScopeProofs({...input,candidateCoverage:[currentScope]});
+ assert.deepEqual(removedNormativeEm.map(proof=>proof.key),[JSON.stringify(['SP','EI',null])]);
+});
 before(async()=>{if(!allowed)return;const name=testDatabaseName(process.env.DATABASE_URL);assert.equal((await pool.query('SELECT current_database() name')).rows[0].name,name);await pool.query('DROP SCHEMA public CASCADE');await pool.query('CREATE SCHEMA public');await migrate();await importBundle(base,{makeDefault:true});});
 after(async()=>{await pool.end();});
 const iterable=<T>(values:T[])=>(async function*(){for(const value of values)yield value;})();
@@ -40,6 +68,8 @@ test('global source update preserves all non-target canonical data and publishes
   const input={base_publication:base.id,target_source_ids:['update-SP'],raw_artifact:raw.filename,raw_artifact_sha256:raw.sha256,base_artifact_sha256:context.artifact_sha256,output_directory:resolve(directory,'global'),actor_id:'ingestion-job:isolated-fixture'};
   const result=await prepareGlobalIngestionUpdate(input);
   assert.notEqual(result.publication,raw.manifest.id);assert.notEqual(result.artifact_sha256,raw.sha256);assert.equal(result.import_receipt.already_imported,false);assert.equal(await resolvePublication(),base.id);
+  const candidateArtifact=await loadBundleFile(result.artifact,{root:'data/bundles',expected:{sha256:result.artifact_sha256}}),candidateManifest=candidateArtifact.bundle as unknown as ShardedManifest,parityClient=await pool.connect();
+  try{await parityClient.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');assert.equal(await verifyShardedPublicationInDatabase(parityClient,candidateManifest,result.artifact_sha256,'data/bundles'),true);const forged:ShardedManifest={...candidateManifest,coverage:candidateManifest.coverage.map((row,index)=>{const value=row as Record<string,unknown>;return index===0?{...value,ready:!value.ready}:row;})};assert.equal(await verifyShardedPublicationInDatabase(parityClient,forged,result.artifact_sha256,'data/bundles'),false);await parityClient.query('COMMIT');}catch(error){await parityClient.query('ROLLBACK').catch(()=>{});throw error;}finally{parityClient.release();}
   await assert.rejects(()=>getLearning('local-a',{publication:result.publication}),e=>e instanceof Error&&'status'in e&&e.status===404);
   const sourceProof=result.update_scope.unaffected_sources;assert.equal(sourceProof.length,3);assert.ok(sourceProof.every(p=>JSON.stringify(p.before)===JSON.stringify(p.after)));assert.equal(result.update_scope.relations_excluding_target.before_count,2);assert.equal(result.update_scope.coverage_excluding_target.before_count,1);
   const prepared=(await pool.query("SELECT payload->'update_scope' scope FROM publications WHERE id=$1",[result.publication])).rows[0].scope;assert.equal(prepared.base_publication,base.id);assert.equal(prepared.preservation_expected.unaffected_sources.length,3);
@@ -97,6 +127,14 @@ test('preservation checks exact PostgreSQL numeric values even when JS serializa
  await pool.query('INSERT INTO publication_coverage(publication_id,row_index,uf,stage,component,payload) SELECT $1,row_index,uf,stage,component,payload FROM publication_coverage WHERE publication_id=$2',[id,numericBase.id]);
  assert.equal(JSON.parse('9007199254740992'),JSON.parse('9007199254740993'));
  await assert.rejects(()=>verifyGlobalIngestionPreservation(numericBase.id,id,['update-SP']),e=>e instanceof Error&&'code'in e&&e.code==='OUTSIDE_CANONICAL_VALUE_CHANGED');
+});
+
+test('outside-scope coverage deletion remains blocked by preservation verification',{skip:!allowed},async()=>{
+ const edition={...base,id:'coverage-preservation-base'};await importBundle(edition,{makeDefault:false});
+ const scope={mode:'base-plus-source-update',base_publication:edition.id,target_source_ids:['update-SP'],affected_coverage_keys:[JSON.stringify(['SP','EF','Matemática'])]};
+ const completeId='coverage-preservation-complete';await importBundle({...edition,id:completeId,update_scope:scope},{makeDefault:false});await verifyGlobalIngestionPreservation(edition.id,completeId,['update-SP']);
+ const negativeId='coverage-preservation-negative',reduced={...edition,id:negativeId,coverage:edition.coverage.filter(row=>(row as Record<string,unknown>).uf!=='RJ'),update_scope:scope};await importBundle(reduced,{makeDefault:false});
+ await assert.rejects(()=>verifyGlobalIngestionPreservation(edition.id,negativeId,['update-SP']),e=>e instanceof Error&&'code'in e&&e.code==='OUTSIDE_COVERAGE_CHANGED');
 });
 
 test('bounded relation verification advances past entire pages affected by the target without omitting outside links',{skip:!allowed},async()=>{

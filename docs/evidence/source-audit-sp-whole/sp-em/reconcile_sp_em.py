@@ -13,6 +13,7 @@ count per page, image-only cover), requires the independent second check
 exact sidecar and census, binds every current final record to exactly one unit and
 only then builds/installs the receipt through pipeline/whole_source_receipt.
 """
+import argparse
 import json
 import re
 import sys
@@ -120,6 +121,14 @@ def slug(text):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output-dir', default=str(HERE))
+    parser.add_argument('--no-install', action='store_true', help='write an immutable receipt without updating active reconciliation')
+    args = parser.parse_args()
+    output_dir = Path(args.output_dir).resolve()
+    if not output_dir.is_relative_to(ROOT.resolve()):
+        parser.error('--output-dir must stay inside the project')
+    output_dir.mkdir(parents=True, exist_ok=True)
     ctx = wsr.Context(SID)
     census = json.loads(CENSUS.read_text())
     verification = json.loads(VERIFY.read_text())
@@ -245,9 +254,10 @@ def main():
         verification={'primary_census_path': wsr.rel(CENSUS), 'primary_census_sha256': wsr.sha_path(CENSUS),
                       'independent_verification_path': wsr.rel(VERIFY), 'independent_verification_sha256': wsr.sha_path(VERIFY),
                       'fgb_primary_derived_counts': fgb_derived})
-    report = wsr.write(ctx, receipt, result, HERE, COMMAND, failures,
+    report = wsr.write(ctx, receipt, result, output_dir, COMMAND, failures,
                        extra={'documentary_observations': OBSERVATIONS,
-                              'unit_counts': {n: (u['expected_count'], len(u['item_ids'])) for n, u in units.items()}})
+                              'unit_counts': {n: (u['expected_count'], len(u['item_ids'])) for n, u in units.items()}},
+                       install=not args.no_install)
     print(json.dumps({k: report[k] for k in ('records_checked', 'literal_fragments_checked', 'installed')} |
                      {'units': len(units), 'literal_failures': len(failures), 'issues': result['issues'][:10],
                       'own_source_reconciled': result['own_source_reconciled'], 'whole_source_reconciled': result['whole_source_reconciled'],

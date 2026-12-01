@@ -138,9 +138,9 @@ Os metadados, URLs primárias, tentativas, hashes SHA-256, páginas e caminhos p
 2. Executar pipeline para fontes novas e conferir warnings/OCR:
 
 ```sh
-scripts/data-ingest.sh --source ce-dcrc-computacao --job-id nordeste-computacao
+var/venv-pipeline/bin/python pipeline/ingest.py ingest --source ce-dcrc-computacao --job-id nordeste-computacao
 TESSDATA_PREFIX="$PWD/var/tessdata" var/venv-pipeline/bin/python pipeline/batch.py --workers 4 --skip-ocr
-scripts/data-ingest.sh --cached-only --job-id nacional-nordeste-checkpoint
+var/venv-pipeline/bin/python pipeline/ingest.py ingest --cached-only --job-id nacional-nordeste-checkpoint
 ```
 
 `--skip-ocr` é apenas para extração inicial de PDFs textuais: páginas digitalizadas continuam pendentes e requerem execução posterior com OCR. A reconciliação deve seguir `docs/data-reconciliation.md`, confrontando o inventário independente e preservando o tipo real do revisor.

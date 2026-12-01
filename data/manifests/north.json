@@ -4134,6 +4134,7 @@
         "Espaços, tempos, quantidades, relações e transformações"
       ],
       "EF": [
+        "Linguagens",
         "Língua Portuguesa",
         "Língua Inglesa",
         "Arte",
@@ -4141,6 +4142,7 @@
         "Matemática",
         "Ciências",
         "Geografia",
+        "Estudos Amazônicos",
         "História",
         "Ensino Religioso"
       ]
@@ -12140,6 +12142,59 @@
           "ca:ro-rcem-2022:section:lgg-def-p208-r1-EM13LP43"
         ]
       }
+    ],
+    "organization_type": "integrated",
+    "inventory_evidence": {
+      "actor_type": "automated",
+      "actor_id": "source-audit-ro",
+      "method": "Native PDF text-layer title confirms this is the complete curricular reference for Ensino Médio; this is top-level stage inventory evidence only, not SourceWhole completeness or component census.",
+      "page": 2,
+      "section": "Capa — título do referencial",
+      "excerpt": "REFERENCIAL CURRICULAR PARA O\nENSINO MÉDIO DE RONDÔNIA",
+      "source_id": "ro-rcem-2022",
+      "artifact_sha256": "4e6ca6ac353d4ce8feb422048981198ef88300948483c504fd8fb9e3c4bb8f79"
+    },
+    "native_text_order": "glyph_cluster_stream",
+    "native_text_order_pages": [
+      475
+    ],
+    "layout_rules": [
+      {
+        "code_x": [
+          100,
+          200
+        ],
+        "id": "ro-rcem-p475-cnt101",
+        "mode": "combined_code_text",
+        "page_end": 475,
+        "page_start": 475,
+        "text_x": [
+          75,
+          550
+        ],
+        "y_range": [
+          160,
+          265
+        ]
+      },
+      {
+        "code_x": [
+          100,
+          200
+        ],
+        "id": "ro-rcem-p475-cnt102",
+        "mode": "combined_code_text",
+        "page_end": 475,
+        "page_start": 475,
+        "text_x": [
+          75,
+          550
+        ],
+        "y_range": [
+          515,
+          597
+        ]
+      }
     ]
   },
   {
@@ -12194,7 +12249,10 @@
         117
       ]
     },
-    "uncoded_items_path": "data/manifests/uncoded/ro-eletivas-competency-fields-v3.json"
+    "uncoded_items_path": "data/manifests/uncoded/ro-eletivas-competency-fields-v3.json",
+    "non_curricular_code_pages": [
+      67
+    ]
   },
   {
     "id": "rr-dcr-ei-ef",
@@ -12431,36 +12489,97 @@
     "stage_component_inventory_evidence": [
       {
         "stage": "EI",
-        "components": ["O eu, o outro e o nós"],
-        "source_pages": [54, 55, 56, 57, 58, 59, 60, 61, 62, 63],
+        "components": [
+          "O eu, o outro e o nós"
+        ],
+        "source_pages": [
+          54,
+          55,
+          56,
+          57,
+          58,
+          59,
+          60,
+          61,
+          62,
+          63
+        ],
         "excerpt": "Campo de experiência ‘O eu, o outro e o nós’ (p. 54); os objetivos EI01EO01–EI03EO07 estão no organizador das páginas físicas 54–63.",
         "scope_note": "Associação de escopo restrita ao cabeçalho e às células de objetivos, detalhamentos e sugestões do campo EO, contabilizadas independentemente por código. Não projeta a parte inteira do Capítulo V, que contém outros campos e definições comuns de direitos."
       },
       {
         "stage": "EI",
-        "components": ["Corpo, gestos e movimentos"],
-        "source_pages": [65, 66, 67, 68, 69, 70, 71],
+        "components": [
+          "Corpo, gestos e movimentos"
+        ],
+        "source_pages": [
+          65,
+          66,
+          67,
+          68,
+          69,
+          70,
+          71
+        ],
         "excerpt": "Campo de experiência ‘Corpo, gestos e movimentos’ (p. 65); os objetivos EI01CG01–EI03CG05 estão no organizador das páginas físicas 65–71.",
         "scope_note": "Associação de escopo restrita ao cabeçalho e às células de objetivos, detalhamentos e sugestões do campo CG, contabilizadas independentemente por código. Não projeta a parte inteira do Capítulo V, que contém outros campos e definições comuns de direitos."
       },
       {
         "stage": "EI",
-        "components": ["Traços, sons, cores e formas"],
-        "source_pages": [73, 74, 75, 76],
+        "components": [
+          "Traços, sons, cores e formas"
+        ],
+        "source_pages": [
+          73,
+          74,
+          75,
+          76
+        ],
         "excerpt": "Campo de experiência ‘Traços, sons, cores e formas’ (p. 73); os objetivos EI01TS01–EI03TS03 estão no organizador das páginas físicas 73–76.",
         "scope_note": "Associação de escopo restrita ao cabeçalho e às células de objetivos, detalhamentos e sugestões do campo TS, contabilizadas independentemente por código. Não projeta a parte inteira do Capítulo V, que contém outros campos e definições comuns de direitos."
       },
       {
         "stage": "EI",
-        "components": ["Escuta, fala, pensamento e imaginação"],
-        "source_pages": [78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91],
+        "components": [
+          "Escuta, fala, pensamento e imaginação"
+        ],
+        "source_pages": [
+          78,
+          79,
+          80,
+          81,
+          82,
+          83,
+          84,
+          85,
+          86,
+          87,
+          88,
+          89,
+          90,
+          91
+        ],
         "excerpt": "Campo de experiência ‘Escuta, fala, pensamento e imaginação’ (p. 78); os objetivos EI01EF01–EI03EF09 estão no organizador das páginas físicas 78–91.",
         "scope_note": "Associação de escopo restrita ao cabeçalho e às células de objetivos, detalhamentos e sugestões do campo EF, contabilizadas independentemente por código. Não projeta a parte inteira do Capítulo V, que contém outros campos e definições comuns de direitos."
       },
       {
         "stage": "EI",
-        "components": ["Espaços, tempos, quantidades, relações e transformações"],
-        "source_pages": [93, 94, 95, 96, 97, 98, 99, 100, 101, 102, 103],
+        "components": [
+          "Espaços, tempos, quantidades, relações e transformações"
+        ],
+        "source_pages": [
+          93,
+          94,
+          95,
+          96,
+          97,
+          98,
+          99,
+          100,
+          101,
+          102,
+          103
+        ],
         "excerpt": "Campo de experiência ‘Espaços, tempos, quantidades, relações e transformações’ (p. 93); os objetivos EI01ET01–EI03ET08 estão no organizador das páginas físicas 93–103.",
         "scope_note": "Associação de escopo restrita ao cabeçalho e às células de objetivos, detalhamentos e sugestões do campo ET, contabilizadas independentemente por código. Não projeta a parte inteira do Capítulo V, que contém outros campos e definições comuns de direitos."
       }
@@ -12706,6 +12825,18 @@
     "status": "acquired",
     "expected": true,
     "reconciliation_status": "pending",
+    "critical_errors": [
+      {
+        "id": "ro-ei-age-heading-code-conflicts-p64-p97-p98",
+        "status": "unresolved",
+        "source_sha256": "ab2d01a92bf251cd0f6177013a840543eb3ca837ede374f74b2c2d2f0abd355d",
+        "pages": [64, 97, 98],
+        "affected_item_count": 19,
+        "description": "Dezenove objetivos aparecem sob cabeçalhos etários físicos diferentes dos grupos sugeridos pelos códigos impressos. A posição atual foi atribuída pelo código; preservar a divergência e impedir aceite até adjudicação documental.",
+        "evidence": "docs/evidence/ro-ei-p74-p97-correction-20261105/age-position-eca-diagnostic-20261105.json",
+        "evidence_sha256": "f1652a7477037bbb57c3a31a3534d1bfeb8e65e462293901b73423644c5464ed"
+      }
+    ],
     "attempts": [
       {
         "at": "2026-10-28T03:31:10.287230+00:00",
@@ -13029,7 +13160,36 @@
     "stages": [
       "EM"
     ],
-    "components": [],
+    "components": [
+      "Linguagens e suas Tecnologias",
+      "Matemática e suas Tecnologias",
+      "Ciências da Natureza e suas Tecnologias",
+      "Ciências Humanas e Sociais Aplicadas"
+    ],
+    "stage_component_inventory": {
+      "EM": [
+        "Linguagens e suas Tecnologias",
+        "Matemática e suas Tecnologias",
+        "Ciências da Natureza e suas Tecnologias",
+        "Ciências Humanas e Sociais Aplicadas"
+      ]
+    },
+    "inventory_complete": false,
+    "inventory_status": "in_progress",
+    "inventory_evidence": {
+      "type": "automated_source_heading_scan",
+      "actor_type": "automated",
+      "actor_id": "codex:source-audit-pa:pa-em-area-heading-scan",
+      "method": "pypdf native text scan of all 646 physical pages; four literal FGB area headings found. Report: var/jobs/pa-em-area-heading-scan-20261106-r1/area-heading-report.json (SHA-256 2aafc4876cda3199b359574b07cdedca4a076a301982ea14f5de446defeeb4b8).",
+      "components_observed": [
+        "Linguagens e suas Tecnologias",
+        "Matemática e suas Tecnologias",
+        "Ciências da Natureza e suas Tecnologias",
+        "Ciências Humanas e Sociais Aplicadas"
+      ],
+      "status": "in_progress",
+      "stage_component_inventory_note": "Os quatro nomes de área foram encontrados literalmente na fonte. O inventário completo de aprendizagem e a disposição de itinerários EMIF, registros EM13LP e partes normativas continuam pendentes; esta lista é provisória."
+    },
     "edition": "2021",
     "document_date": null,
     "homologation_date": null,
@@ -13085,7 +13245,7 @@
       "EF"
     ],
     "components": [],
-    "edition": null,
+    "edition": "2018 review draft submitted to CEE/PA for analysis on 2018-11-08",
     "document_date": null,
     "homologation_date": null,
     "application_period": null,
@@ -13147,7 +13307,51 @@
         "Ensino Religioso"
       ]
     },
-    "inventory_status": "partial; components confirmed in source index, reconciliation pending"
+    "inventory_status": "partial; components confirmed in source index, reconciliation pending",
+    "delivery_role": "complementary",
+    "delivery_role_basis": {
+      "decision_report": "var/jobs/pa-mec-complementary-20261106-r1/role-decision.json",
+      "decision_report_sha256": "cd50345882dc0bb65b81aa9d0860749e6cee2992c4ba74ea27aa33586c3f24d5",
+      "classification": "historical_pre_homologation_review_draft",
+      "rationale": "The MEC-hosted PDF identifies itself as submitted to CEE/PA for analysis on 2018-11-08. CEE/PA lists Resolution 769 on 2018-12-20 approving the state EI/EF curriculum; Seduc later describes the adopted document as revised in 2019. Keep the draft as historical evidence; use the approved/revised state document for progressive core.",
+      "preserved_flags": {
+        "mandatory": null,
+        "include_in_corpus": null,
+        "stages": [
+          "EI",
+          "EF"
+        ],
+        "components": [],
+        "stage_component_inventory": {
+          "EF": [
+            "Língua Portuguesa",
+            "Língua Inglesa",
+            "Arte",
+            "Educação Física",
+            "Matemática",
+            "Ciências",
+            "Geografia",
+            "História",
+            "Ensino Religioso"
+          ],
+          "EI": [
+            "O eu, o outro e o nós",
+            "Corpo, gestos e movimentos",
+            "Traços, sons, cores e formas",
+            "Escuta, fala, pensamento e imaginação",
+            "Espaços, tempos, quantidades, relações e transformações"
+          ]
+        }
+      },
+      "official_sources": [
+        "https://cee.pa.gov.br/atos",
+        "https://www.seduc.pa.gov.br/site/public/upload/arquivo/probncc/Coerencia%20Pedagogica%20-%20Documento%20Completo-c8a91.pdf"
+      ],
+      "visual_evidence": {
+        "path": "var/jobs/pa-unique-groups-pdf-search-20261106-r1/images/mec-p271.png",
+        "sha256": "6dcc7573a8ac9f204ad0aa9d12530e62f0d28d3be36f116fba1813a860668656"
+      }
+    }
   },
   {
     "id": "to-dct-em-cn-314418",
@@ -16785,7 +16989,29 @@
       }
     ],
     "position_contexts": [],
-    "uncoded_items_path": "data/manifests/uncoded/ro-digital-ei-primary-organizer.json"
+    "uncoded_items_path": "data/manifests/uncoded/ro-digital-ei-primary-organizer.json",
+    "organization_type": "integrated",
+    "inventory_evidence": {
+      "actor_type": "automated",
+      "actor_id": "source-audit-ro",
+      "method": "Native PDF text-layer scope evidence, corroborated by the pinned stage-scope proposal; identifies the document-level EI/EF scope only, not SourceWhole completeness, component census, or educational readiness.",
+      "page": 1,
+      "section": "Capa — etapa declarada",
+      "excerpt": "EDUCAÇÃO INFANTIL E ENSINO\nFUNDAMENTAL",
+      "source_id": "ro-educacao-digital-2026",
+      "artifact_sha256": "204eeeca5ba1c84319ea503e1025f09872d78a322e812650270ef99627c3df8e",
+      "supporting_evidence_path": "docs/evidence/source-audit-ro/ro-educacao-digital-stage-correction-proposal.json",
+      "supporting_evidence_sha256": "025b39bae35ba4921004685c8040888f21bd3f32aaf600f5ddfae3eae08222ae"
+    },
+    "native_text_order": "glyph_cluster_stream",
+    "native_text_order_pages": [
+      109,
+      120
+    ],
+    "non_curricular_code_pages": [
+      109,
+      120
+    ]
   },
   {
     "id": "ro-matrizes-2026",
@@ -16804,7 +17030,19 @@
     "application_period": null,
     "document_type": "norma_curricular",
     "normative_parts": [
-      "Documento integral; reconciliação de índice e partes pendente"
+      "Portaria nº 246, de 6 de janeiro de 2026 (artigos e quadro nativo)",
+      "Anexo I",
+      "Anexo II",
+      "Anexo III",
+      "Anexo IV",
+      "Anexo V",
+      "Anexo VI",
+      "Anexo VII",
+      "Anexo VIII",
+      "Anexo IX",
+      "Anexo X",
+      "Anexo XI",
+      "Contexto documental integral das páginas físicas 1–11 (papel contextual, não parte normativa)"
     ],
     "redistribution": "Condição de redistribuição não estabelecida; snapshot privado para conferência. Direitos da fonte preservados.",
     "collected_at": "2026-10-28T03:37:51.206982+00:00",
@@ -16932,7 +17170,24 @@
     "application_period": null,
     "document_type": "norma_curricular",
     "normative_parts": [
-      "Documento integral; reconciliação de índice e partes pendente"
+      "Portaria nº 1328, de 29 de janeiro de 2025 (Arts. 1º–24)",
+      "Anexo I",
+      "Anexo II",
+      "Anexo III",
+      "Anexo IV",
+      "Anexo V",
+      "Anexo VI",
+      "Anexo VII",
+      "Anexo VIII",
+      "Anexo IX",
+      "Anexo X",
+      "Anexo XI",
+      "Anexo XII",
+      "Anexo XIII",
+      "Anexo XIV",
+      "Anexo XV",
+      "Anexo XVI",
+      "Contexto documental integral das páginas físicas 1–26 (papel contextual, não parte normativa)"
     ],
     "redistribution": "Condição de redistribuição não estabelecida; snapshot privado para conferência. Direitos da fonte preservados.",
     "collected_at": "2026-10-28T03:37:51.207227+00:00",
@@ -17720,6 +17975,13 @@
             "method": "original_scoped_native_glyph_and_line_partition"
           }
         ],
+        "progressive_core_review": {
+          "essential": false,
+          "actor_id": "codex:progressive-core-review",
+          "method": "Pinned owner-act page review against the progressive learning-core contract",
+          "rationale": "O Art. 1º aprova um Plano de Ação para implementação da política do Ensino Médio; o trecho não o identifica como currículo, fonte de aprendizagens, código ou vínculo de etapa indispensável ao núcleo. O plano permanece obrigatório para reconciliação documental e está pendente de aquisição; esta decisão não preenche a lacuna curricular de AP nem atesta aplicabilidade atual.",
+          "reviewed_source_sha256": "34761767efc3b08cb11fe396cdd7577b170bb193d197cdcce87c1b2a61b9d87a"
+        },
         "edition": null,
         "reason": "The act approves a separate Plan; the opinion describes its curriculum matrices/tables that are not attached in these scoped act pages. The year2026belongs to the approving Resolution, not an inferred Plan edition.",
         "related_source_id": null

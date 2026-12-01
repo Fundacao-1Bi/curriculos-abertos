@@ -1,0 +1,233 @@
+{
+  "schema": "curriculos/em-delivery-implementation-verification/1",
+  "as_of_local": "2026-11-16",
+  "generated_at": "2026-11-16T15:02:12.693Z",
+  "owner": "codex-integrator",
+  "scope": [
+    "cumulative_corpus_view",
+    "separate_national_em_acceptance"
+  ],
+  "profile": "progressive-em",
+  "status": "implemented_and_unit_verified",
+  "source_tree_sha256": "b01073c1c284df16aa2c41e7b4142b666848fd9a862398d0b43540cbc5c94c8a",
+  "implementation_files": [
+    {
+      "path": "AGENTS.md",
+      "sha256": "1729f7a39463fcb928fefc8f4b5493ac5aff7d9b9ccac8ee3333ad714f912b95"
+    },
+    {
+      "path": "README.md",
+      "sha256": "7ffee5f941ad95ce2cc4b34a6d4d73b68cdce45a97ec64764dd37471f42ed76d"
+    },
+    {
+      "path": "docs/requirements.md",
+      "sha256": "5cc76aaa2c43c217991958c45656e91f34893a646bbf6a4870587a10ae48c426"
+    },
+    {
+      "path": "docs/delivery-policy.md",
+      "sha256": "3ab34d64b46e921528e3b0b7b5c2cd10758705276495fcc7375003b84482bf11"
+    },
+    {
+      "path": "docs/em-delivery.md",
+      "sha256": "d270961ee4f4592f0c8c72fe954e488c48003bcea609466cd42a995832c7efe7"
+    },
+    {
+      "path": "package.json",
+      "sha256": "30143151003786382442acef0108f54eaecc2b0005af7c190c00df28a436a2df"
+    },
+    {
+      "path": "Makefile",
+      "sha256": "c53a42e661bdc58f7d5d892c66d8e281602eae756b95834281dac62073c29281"
+    },
+    {
+      "path": "pipeline/progressive_delivery.py",
+      "sha256": "4474641a28be1d658a6c3d0b603d928c4d96154bc029b79726ab38640d723c1d"
+    },
+    {
+      "path": "pipeline/progressive_dependencies.py",
+      "sha256": "a759640eac3b9044031aa66c636c59d45fc32012a0d4d9618d41491712e770d7"
+    },
+    {
+      "path": "pipeline/progressive_em_scope.py",
+      "sha256": "ef0ce01a8936fc94ac15987e501005af1406f893df67df37e45c07ff59380d5a"
+    },
+    {
+      "path": "pipeline/release_check.py",
+      "sha256": "0501de8c3572f58b0d8c8eedec52d78b570f9a5eca1baf39b8b524918e1b7f6a"
+    },
+    {
+      "path": "pipeline/tests/test_progressive_em.py",
+      "sha256": "29bcbd4c43270a68bb45b521c264bb2f93cb5e63d31cc6d2b86fac64251829d8"
+    },
+    {
+      "path": "scripts/release-check.ts",
+      "sha256": "afc3b986cf62ce6b0922dbffdbe4dce06a3c7fa50299bbc73cbb48d055a963be"
+    },
+    {
+      "path": "src/app/ensino-medio/page.tsx",
+      "sha256": "68847875f1dc7d49f4e44164c37281fc5cd8d6f966cb87afbd67f4f80b27ff4d"
+    },
+    {
+      "path": "src/app/page.tsx",
+      "sha256": "084ac2031e494bc31010fd8b2ad24fc2e64251699a6720add11f6d2d2c04d69c"
+    },
+    {
+      "path": "src/app/fontes/page.tsx",
+      "sha256": "73b1b7824cb27fb70cbbedeb1ff28011b17fc740e13f77e65ebf9766c0e7dcb2"
+    },
+    {
+      "path": "src/domain/service.ts",
+      "sha256": "cd49807499726c2ba6c9a05ea7118c6fee637e105ed5c05938225fd2dc64a1ad"
+    },
+    {
+      "path": "src/domain/uf-catalogue.ts",
+      "sha256": "580dfdbd605a6ed8bfc3a06bbfbb8d4b79d9c8fa31ef7ebdf9ecf7277a5bc1bf"
+    },
+    {
+      "path": "src/shared/filter-form.ts",
+      "sha256": "3bc941dadb97e4c4910fecf4b6eefd08771980ad1773f54f5b36d1a465becc6a"
+    },
+    {
+      "path": "tests/uf-catalogue-stage.test.ts",
+      "sha256": "bdaabae8fd4c505aa5aced5ccb8dc170e6f3b0eb514d61c6bd30627677bac331"
+    },
+    {
+      "path": "tests/em-catalogue-render.test.ts",
+      "sha256": "4e984559144cf7da639630d3d9cc812b89ba82043ae592ac09cd9cff527f830f"
+    },
+    {
+      "path": "tests/filter-form.test.ts",
+      "sha256": "7637397aab0f21f6b1d90eb9170a31ac5b349a0426ec4a275b346868654fdcff"
+    },
+    {
+      "path": "tests/release-em-profile.test.ts",
+      "sha256": "8a3e2d459ad5b922a80605ad9a54349e45096262c491860f187283ee4dc480a6"
+    }
+  ],
+  "input_preservation": [
+    {
+      "path": "data/bundles/se-em-beta-two-scope-20261107-r1/snapshot.manifest.json",
+      "before_sha256": "2067c5262d8598ef5fc95defbf072b80f5b3501403fd0ea3fffe7d41f46e8400",
+      "after_sha256": "2067c5262d8598ef5fc95defbf072b80f5b3501403fd0ea3fffe7d41f46e8400",
+      "unchanged": true
+    },
+    {
+      "path": "var/jobs/progressive-overlay-gate-20261107-r1/inventory-overlay-v1.json",
+      "before_sha256": "3f5337b5feeace60ac6ee15e684089a303a3a7c76f96ba4388faf7e345b741e0",
+      "after_sha256": "3f5337b5feeace60ac6ee15e684089a303a3a7c76f96ba4388faf7e345b741e0",
+      "unchanged": true
+    },
+    {
+      "path": "var/jobs/progressive-overlay-gate-20261107-r1/progressive-gate-report.json",
+      "before_sha256": "82ee680b80b89fe9335227315f5c7e13b369c16c6de05bb98cb83d9bd7698c00",
+      "after_sha256": "82ee680b80b89fe9335227315f5c7e13b369c16c6de05bb98cb83d9bd7698c00",
+      "unchanged": true
+    },
+    {
+      "path": "data/bundles/continuation.json",
+      "before_sha256": "434aafc590ec2cba68cf4fad2ea309df75ad4d64dab4c8963dae95b02cf253de",
+      "after_sha256": "434aafc590ec2cba68cf4fad2ea309df75ad4d64dab4c8963dae95b02cf253de",
+      "unchanged": true
+    },
+    {
+      "path": "data/bundles/latest.json",
+      "before_sha256": "dfc9e7b208d2dc0a814d3484900baf6b3f7937ffe514539c9370fb52be1881bd",
+      "after_sha256": "dfc9e7b208d2dc0a814d3484900baf6b3f7937ffe514539c9370fb52be1881bd",
+      "unchanged": true
+    },
+    {
+      "path": "data/manifests/pe-current-supplement.json",
+      "before_sha256": "b338aca687ba2ff094d1b5fb21afdec36f4938f927381bd5931339ab029d5075",
+      "after_sha256": "b338aca687ba2ff094d1b5fb21afdec36f4938f927381bd5931339ab029d5075",
+      "unchanged": true
+    },
+    {
+      "path": "data/manifests/ma-current-supplement.json",
+      "before_sha256": "5e9a4ef9c8a6a9f32f6c24d4696d7508f134e50d5c2ae972ecc8386dc288794f",
+      "after_sha256": "5e9a4ef9c8a6a9f32f6c24d4696d7508f134e50d5c2ae972ecc8386dc288794f",
+      "unchanged": true
+    },
+    {
+      "path": "data/manifests/bncc-southeast.json",
+      "before_sha256": "a8a82a1ed36e9d1cf9d31a4435c39a5bcc439391dd6b5be46a2db9712a3812f1",
+      "after_sha256": "a8a82a1ed36e9d1cf9d31a4435c39a5bcc439391dd6b5be46a2db9712a3812f1",
+      "unchanged": true
+    },
+    {
+      "path": "data/manifests/northeast.json",
+      "before_sha256": "43b235ed3f9f648fdd5db01dede6a09b7aacd1d9dd9393684f2a35cb6ac2ff15",
+      "after_sha256": "43b235ed3f9f648fdd5db01dede6a09b7aacd1d9dd9393684f2a35cb6ac2ff15",
+      "unchanged": true
+    },
+    {
+      "path": "data/manifests/central-south.json",
+      "before_sha256": "8d9122c41041446e056e5377ee30cdf8d7d88a15cc8b5b43cff847c2c39b9d9e",
+      "after_sha256": "8d9122c41041446e056e5377ee30cdf8d7d88a15cc8b5b43cff847c2c39b9d9e",
+      "unchanged": true
+    },
+    {
+      "path": "data/manifests/southeast-code-inventory.json",
+      "before_sha256": "b1eebc32d662dd22e7dc141b82eb8c968d3e91725e49a6c97e89b958831aa337",
+      "after_sha256": "b1eebc32d662dd22e7dc141b82eb8c968d3e91725e49a6c97e89b958831aa337",
+      "unchanged": true
+    },
+    {
+      "path": "data/manifests/north.json",
+      "before_sha256": "113baa8343f2ea4e542a07b93481c08a451ac905c14eb438173a02a42d346d71",
+      "after_sha256": "113baa8343f2ea4e542a07b93481c08a451ac905c14eb438173a02a42d346d71",
+      "unchanged": true
+    }
+  ],
+  "checks": [
+    {
+      "name": "python_targeted",
+      "command": "PYTHONDONTWRITEBYTECODE=1 .venv/bin/python -m unittest pipeline.tests.test_progressive_em pipeline.tests.test_progressive_delivery pipeline.tests.test_progressive_inventory_overlay pipeline.tests.test_release_check_coverage_inventory pipeline.tests.test_release_check_receipt_overlay pipeline.tests.test_release_check_applicability",
+      "exit_code": 0,
+      "tests": 66
+    },
+    {
+      "name": "typescript_targeted",
+      "command": "node --import tsx --test tests/release-em-profile.test.ts tests/release-profile.test.ts tests/release-check.test.ts tests/uf-catalogue-stage.test.ts tests/filter-form.test.ts tests/em-catalogue-render.test.ts",
+      "exit_code": 0,
+      "tests": 22,
+      "skipped": 0
+    },
+    {
+      "name": "types",
+      "command": "npx tsc --noEmit --incremental false",
+      "exit_code": 0
+    },
+    {
+      "name": "lint",
+      "command": "npx eslint scripts/release-check.ts tests/release-em-profile.test.ts src/app/ensino-medio/page.tsx src/app/page.tsx src/app/fontes/page.tsx src/domain/uf-catalogue.ts src/domain/service.ts src/shared/filter-form.ts tests/uf-catalogue-stage.test.ts tests/filter-form.test.ts tests/em-catalogue-render.test.ts",
+      "exit_code": 0
+    },
+    {
+      "name": "patch_whitespace",
+      "command": "git diff --check",
+      "exit_code": 0
+    }
+  ],
+  "review": {
+    "actor_type": "automated",
+    "cross_review": true,
+    "findings_resolved": [
+      "required_backend_checks_and_duplicate_rejection",
+      "immutable_output_paths_and_parent_creation",
+      "ISO_review_date",
+      "legacy_report_paths_preserved"
+    ]
+  },
+  "data_acceptance": {
+    "national_gate_executed": false,
+    "fgb_scope_review_created": false,
+    "national_release_ready": false,
+    "promotion_executed": false
+  },
+  "limitations": [
+    "FGB v1 retains the complete conservative EM envelope; no automatic source/part exclusions.",
+    "Real national FGB boundary review, data corrections/integration and runtime journeys remain pending.",
+    "Tests use isolated synthetic fixtures and simulated SQL; no database, build, extraction, export, national candidate or deploy.",
+    "Workspace already contained unrelated local changes; implementation file hashes identify complete resulting files, not an isolated patch."
+  ]
+}

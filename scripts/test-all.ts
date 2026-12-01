@@ -5,11 +5,11 @@ import { readdir } from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import { basename } from 'node:path';
 import pg from 'pg';
-import { withQaRun } from './qa-executor';
+import { spAcceptanceRunScope, withQaRun } from './qa-executor';
 
 async function readDatabaseRuntime(client:pg.Client){return(await client.query("SELECT current_setting('server_version') AS server_version,current_setting('server_version_num') AS server_version_num,d.datcollate AS lc_collate,d.datctype AS lc_ctype FROM pg_database d WHERE d.datname=current_database()")).rows[0] as Record<string,unknown>;}
 
-await withQaRun({kind:'tests',purpose:'Run the complete test suite in one owned, bounded PostgreSQL fixture',requiresDocker:true},async qa=>{
+await withQaRun({kind:'tests',purpose:'Run the complete test suite in one owned, bounded PostgreSQL fixture',requiresDocker:true,...spAcceptanceRunScope()},async qa=>{
  const started_at=new Date().toISOString(),suffix=randomBytes(6).toString('hex');
  const container=`ca-tests-${suffix}`,volume=`ca-tests-data-${suffix}`,database=`curriculum_test_${suffix}`,password=randomBytes(32).toString('hex');
  const GiB=1024**3;
@@ -103,6 +103,8 @@ await withQaRun({kind:'tests',purpose:'Run the complete test suite in one owned,
   console.log(JSON.stringify({event:'test_database_ready',mode:report.mode,container:createdContainer?container:undefined,database,database_runtime:databaseRuntime,node_runtime:process.version,files:files.length,fixture_policy:report.fixture_policy}));
   // This child runs the tests only; it cannot acquire a second executor lease.
   // Helpers imported by unit tests do not receive the parent's executor token.
+  await run('python3',['-m','unittest','discover','-s','tests','-p','test_qa_command_watchdog.py']);
+  report.python_watchdog_tests='tests/test_qa_command_watchdog.py';
   await run(process.execPath,['--import','tsx','--test','--test-concurrency=1',...files],{...process.env,DATABASE_URL:url,DOMAIN_INTEGRATION_TEST:'1',OPTIONAL_CONTRACT_INTEGRATION:'1'});
   qa.checkpoint();testsCompleted=true;report.passed=true;
  }catch(error){report.error=safe((error as Error).message);console.error(report.error);process.exitCode=1;}

@@ -21,6 +21,7 @@ stage texts and texts of areas with more than one component go to
 "Fundamentos e competências gerais"; single-component areas stay with their
 component; EI organizer pages 47-53 go to the campo of their records.
 """
+import argparse
 import collections
 import json
 import re
@@ -186,6 +187,16 @@ def list_census(pdf, census):
 
 
 def main():
+    global LISTS
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output-dir', default=str(HERE))
+    parser.add_argument('--no-install', action='store_true', help='write an immutable receipt without updating active reconciliation')
+    args = parser.parse_args()
+    output_dir = Path(args.output_dir).resolve()
+    if not output_dir.is_relative_to(ROOT.resolve()):
+        parser.error('--output-dir must stay inside the project')
+    output_dir.mkdir(parents=True, exist_ok=True)
+    LISTS = output_dir / 'primary-census-lists.json'
     ctx = wsr.Context(SID)
     census = json.loads(CENSUS.read_text())
     reconfirm_census(ctx, census)
@@ -362,8 +373,9 @@ def main():
                       'list_census_path': wsr.rel(LISTS), 'list_census_sha256': wsr.sha_path(LISTS),
                       'independent_verification_path': wsr.rel(VERIFY), 'independent_verification_sha256': wsr.sha_path(VERIFY)})
     unit_counts = {u['unit_id'].split(':', 1)[1]: [u['expected_count'], len(u['item_ids'])] for u in units}
-    report = wsr.write(ctx, receipt, result, HERE, COMMAND, failures,
-                       extra={'documentary_observations': OBSERVATIONS, 'part_assignment_decision': [DECISION, EI_DECISION], 'unit_counts': unit_counts})
+    report = wsr.write(ctx, receipt, result, output_dir, COMMAND, failures,
+                       extra={'documentary_observations': OBSERVATIONS, 'part_assignment_decision': [DECISION, EI_DECISION], 'unit_counts': unit_counts},
+                       install=not args.no_install)
     by_role = collections.Counter()
     for u in units:
         by_role[u['role']] += len(u['item_ids'])

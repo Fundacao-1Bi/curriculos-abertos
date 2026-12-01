@@ -14,6 +14,7 @@ export async function cleanupVerifiedReimport(state:CleanState,root:string,recei
  assert.equal(await realpath(absolute),absolute,'QA workdir cannot be a symlink');
  for(const receipt of receipts){assert.ok(resolve(receipt.path).startsWith(absolute+'/'));assert.equal(await hashArtifactFile(receipt.path),receipt.sha256);assert.match(receipt.job_id,/^[a-f0-9-]{36}$/);}
  const own=receipts.filter(receipt=>receipt.created_by_this_run).map(({job_id,bytes,sha256})=>({id:job_id,bytes,sha256}));
+ const cleanupIntentPath=resolve('docs/evidence',`reimport-cleanup-intent-${qa.record.id}.json`),cleanupIntentResource=qa.registerResource({kind:'file',id:cleanupIntentPath,path:cleanupIntentPath,owned:true,disposition:'retain',metadata:{purpose:'immutable reimport cleanup evidence'}});
  // The expected list comes from download/conversion/task outputs, never a blind
  // inventory of the directory being deleted. Unknown files/directories block cleanup.
  const expected=new Map<string,QaFileReceipt>();const allowedDirectories=new Set<string>([absolute]);
@@ -23,7 +24,7 @@ export async function cleanupVerifiedReimport(state:CleanState,root:string,recei
  return qa.guardCleanup([absolute,...own.map(job=>job.id)],async()=>{
  await verifyFiles();
  const intent={schema_version:1,actor_type:'automated',project:state.project,publication:state.publication,workdir:absolute,receipts,created_at:new Date().toISOString(),scope:'Only files and jobs of this isolated run, after completed download/import/SQL proof',files:[...expected.values()]};
- qa.recordReport('reimport-cleanup-intent',intent);await mkdir('docs/evidence',{recursive:true});await writeFile('docs/evidence/reimport-cleanup-intent.json',JSON.stringify(intent,null,2)+'\n');
+ qa.recordReport('reimport-cleanup-intent',intent);await mkdir('docs/evidence',{recursive:true});await writeFile(cleanupIntentPath,JSON.stringify(intent,null,2)+'\n',{flag:'wx'});qa.markResource(cleanupIntentResource,'created');
  const script=String.raw`const fs=require('fs'),path=require('path'),crypto=require('crypto'),assert=require('assert/strict'),{Client}=require('pg');
  (async()=>{const input=JSON.parse(process.argv[1]),db=new Client({connectionString:process.env.DATABASE_URL});await db.connect();const cleaned=[];try{assert.equal((await db.query('SELECT current_database() AS name')).rows[0].name,'curriculos_qa');const exportsRoot=fs.realpathSync('/app/var/exports');
  for(const proof of input.jobs){const job=(await db.query('SELECT id,type,status,payload,result FROM jobs WHERE id=$1',[proof.id])).rows[0];assert(job);assert.equal(job.type,'export');assert.equal(job.status,'succeeded');assert.equal(job.payload.query.publication,input.publication);assert.equal(job.result.publication,input.publication);assert.equal(job.result.sha256,proof.sha256);assert.equal(job.result.size,proof.bytes);
@@ -34,6 +35,6 @@ export async function cleanupVerifiedReimport(state:CleanState,root:string,recei
  // This directory was generated under a random private QA token. All canonical originals
  // remain in data/bundles; record/download hashes were proved before this removal.
  await verifyFiles();await rm(absolute,{recursive:true});
- return{...server,workdir_removed:absolute,client_files_sha256_rechecked:true,cleanup_intent:'docs/evidence/reimport-cleanup-intent.json',canonical_artifacts_and_volumes_preserved:true};
+ return{...server,workdir_removed:absolute,client_files_sha256_rechecked:true,cleanup_intent:cleanupIntentPath,canonical_artifacts_and_volumes_preserved:true};
  });
 }

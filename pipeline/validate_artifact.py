@@ -29,7 +29,7 @@ def validators(root,version='1.1.0'):
     return {kind:Draft202012Validator({'$schema':schema['$schema'],'$ref':f'#/$defs/{kind}','$defs':schema['$defs']}) for kind in ('Source','Learning','Relation')}
 
 
-def validate_artifact(root,path):
+def validate_artifact(root,path,*,logical_bundle_root=None):
     root=root.resolve();path=path.resolve()
     if not path.is_relative_to(root):raise ValueError('Artifact path escapes project')
     expected=path.with_suffix(path.suffix+'.sha256').read_text().split()[0]
@@ -54,8 +54,12 @@ def validate_artifact(root,path):
         if part['kind'] not in ('items','relations'):raise ValueError('Unknown shard kind')
         if part['kind']=='relations':relationships_started=True
         elif relationships_started:raise ValueError('Items must precede relations')
-        target=(root/part['path']).resolve()
-        if not target.is_relative_to(root/'data/bundles'):raise ValueError('Shard path escapes bundle storage')
+        if logical_bundle_root is None:
+            target=(root/part['path']).resolve()
+            if not target.is_relative_to(root/'data/bundles'):raise ValueError('Shard path escapes bundle storage')
+        else:
+            from distribution import resolve_logical_shard_path
+            target=resolve_logical_shard_path(logical_bundle_root,part['path'])
         if target.stat().st_size!=part['bytes'] or digest(target)!=part['sha256']:raise ValueError('Compressed shard integrity mismatch')
         decoded=hashlib.sha256();decoded_bytes=0;count=0
         with gzip.open(target,'rb') as stream:

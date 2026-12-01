@@ -14,6 +14,7 @@ import json
 from pathlib import Path
 
 from distribution import read_publication
+from documentary_roles import documentary_role
 from ingest import ROOT, canonical, expected_source_parts, load_sources, sha_bytes, sha_file, write_json
 from release_check import inspect_coverage, inventory_scopes, load_scope_part_mappings, runtime_cache_issue
 
@@ -24,7 +25,7 @@ def scope_key(row):
 
 def item_matches_scope(item, source_ids, stage, component):
     return (item.get('source_id') in source_ids
-            and item.get('kind') not in ('secao_normativa', 'referencia_no_documento')
+            and documentary_role(item) == 'learning'
             and any(position.get('stage') == stage
                     and (component is None or position.get('component') == component
                          or position.get('area') == component)

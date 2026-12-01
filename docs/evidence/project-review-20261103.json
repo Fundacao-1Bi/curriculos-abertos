@@ -1,0 +1,674 @@
+{
+  "at": "2026-11-03T14:01:41.022428+00:00",
+  "method": "Read-only metadata hashes and HTTP; prior QA proofs reviewed, no builds/extractions/DB test/exports. Shards existence previously checked, no complete shard rehash this audit.",
+  "git": {
+    "branch": "checkpoint/2026-10-29-j11-diagnostic",
+    "head": "dcc76129617cc75417ca16f114b1514098e8d8fe",
+    "tracked_modified": 36
+  },
+  "preserve": [
+    {
+      "path": "data/bundles/latest.json",
+      "bytes": 916,
+      "sha256": "dfc9e7b208d2dc0a814d3484900baf6b3f7937ffe514539c9370fb52be1881bd"
+    },
+    {
+      "path": "data/bundles/ca-7d302a9c674a97b83278.manifest.json",
+      "bytes": 13774799,
+      "sha256": "be4427301b0300d3ac751f9bb0627216ad84e5be16b9b733273e71522ec5360d"
+    },
+    {
+      "path": "data/bundles/ca-41c0553542d47d558786.manifest.json",
+      "bytes": 17256945,
+      "sha256": "23e96c1871d109c424a1f279ad30ad465bce82a6bcf0d9e1ae85d3e77ffff850"
+    },
+    {
+      "path": "data/bundles/ca-6322847fcb22f153fcd1.manifest.json",
+      "bytes": 340054,
+      "sha256": "fbdc9c37556e0ce5946db2dd8d8550ad28b9b27a650d94c3cbd2a1e3c4166a41"
+    },
+    {
+      "path": "data/bundles/ace01-sp-ca632-qa-sp-acceptance-1c67abfd-f7d1-4335-b4f4-527983b0cb65/snapshot.manifest.json",
+      "bytes": 20350671,
+      "sha256": "b63fa9b66d396a9c07ff69cfd617cafc20035abe004392252501ac9796ad6952"
+    },
+    {
+      "path": "var/jobs/qa-sp-overlay-normalized-20261101t1752z/reconciliation/manifest.json",
+      "bytes": 1605,
+      "sha256": "a937d0e13c587bd5fe18edbe1535e2332f2d0c028e69c7f1ec8b39f6bca5827c"
+    },
+    {
+      "path": "var/jobs/qa-sp-overlay-normalized-20261101t1752z/overlay-normalization.json",
+      "bytes": 2435,
+      "sha256": "74b8a04c75b250df5f08dec5545d0420b458f938cbf14492843d4e2c90e0b774"
+    },
+    {
+      "path": "var/jobs/qa-sp-acceptance-34fbb57d-57d0-4667-b60b-430680f3da70/ca-632-private-composition-closeout-v6.json",
+      "bytes": 192976,
+      "sha256": "616f301dbe1884e28862fd2602899e8e9aee468b49e32cf1845d6be5b8e4710e"
+    },
+    {
+      "path": "var/ingestion-revalidation/ca-update-eca79f490623fc39addc954989d5e83f.json",
+      "bytes": 690135,
+      "sha256": "363c4f1302bbe89df210e7ddc055e73aeb5fef2e2d1dba856c981e4e1155cab2"
+    },
+    {
+      "path": "var/jobs/qa-sp-acceptance-9bfb4a76-46a4-4dac-afb8-678f66cc9b14/ingestion-revalidation/ca-update-eca79f490623fc39addc954989d5e83f-current-b63fa9b66d396a9c07ff69cfd617cafc20035abe004392252501ac9796ad6952.json",
+      "bytes": 782249,
+      "sha256": "df6866e707ab4319d52279fb5840e5739231f5fab9315fc8d2982e8ddeb5122a"
+    },
+    {
+      "path": "docs/evidence/sp-prepared-candidate-qa-sp-acceptance-9bfb4a76-46a4-4dac-afb8-678f66cc9b14.json",
+      "bytes": 50835,
+      "sha256": "b08eeb5bad9dde937f3230ebc8c8ea9bce834046249df2cdfdbe63f9c9e37664"
+    },
+    {
+      "path": "docs/evidence/sp-api-qa-sp-api-fa2a31c9-3b5c-47e5-a4ad-5d76a49f314b.json",
+      "bytes": 39045,
+      "sha256": "6eb794f26f5eb849c930ade47786225c2a05617e745f6116532794621b1ac6d3"
+    },
+    {
+      "path": "docs/evidence/mcp-sp-qa-sp-mcp-2795bc19-075c-4984-89cb-7cef5370eaeb.json",
+      "bytes": 4933,
+      "sha256": "e2a626e444d5e246e6cff63586c8eda5c2bff81fd3d46f12b0dcda4e670239f4"
+    },
+    {
+      "path": "docs/evidence/sp-browser-qa-sp-browser-55456682-7d73-4244-b7c9-08c5c0851434.json",
+      "bytes": 3784,
+      "sha256": "6ab4bb86965c6789f61048c5c530a5494cd87efb66947abdd198a2e0bedfd418"
+    },
+    {
+      "path": "docs/evidence/reimport-qa-reimport-07efd986-ac89-43c5-9274-5e2aca67eed8.json",
+      "bytes": 11757,
+      "sha256": "d0636fc54c0e44474a7322de03b63dd752305e36742c89af3a7ccb8d3ae0d9ea"
+    }
+  ],
+  "http": [
+    {
+      "url": "http://localhost:3000/api/ready",
+      "status": 200,
+      "body": {
+        "status": "ready",
+        "database": "ok",
+        "publication": "ca-77fb8076598b567e1ba3",
+        "worker": "ok"
+      }
+    },
+    {
+      "url": "http://localhost:3111/api/ready",
+      "status": 200,
+      "body": {
+        "status": "ready",
+        "database": "ok",
+        "publication": "ca-41c0553542d47d558786",
+        "worker": "ok"
+      }
+    },
+    {
+      "url": "http://localhost:3111/api/v1/ufs?publication=ca-update-eca79f490623fc39addc954989d5e83f",
+      "status": 200,
+      "body": {
+        "publication": "ca-update-eca79f490623fc39addc954989d5e83f",
+        "data": [
+          {
+            "uf": "AC",
+            "name": "Acre",
+            "item_count": 5815,
+            "source_count": 3,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "AL",
+            "name": "Alagoas",
+            "item_count": 6228,
+            "source_count": 20,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "AM",
+            "name": "Amazonas",
+            "item_count": 4417,
+            "source_count": 6,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "AP",
+            "name": "Amapá",
+            "item_count": 3428,
+            "source_count": 6,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "BA",
+            "name": "Bahia",
+            "item_count": 4272,
+            "source_count": 8,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "CE",
+            "name": "Ceará",
+            "item_count": 3394,
+            "source_count": 7,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "DF",
+            "name": "Distrito Federal",
+            "item_count": 8221,
+            "source_count": 12,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "ES",
+            "name": "Espírito Santo",
+            "item_count": 19797,
+            "source_count": 33,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "GO",
+            "name": "Goiás",
+            "item_count": 9952,
+            "source_count": 8,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "MA",
+            "name": "Maranhão",
+            "item_count": 2730,
+            "source_count": 5,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "MG",
+            "name": "Minas Gerais",
+            "item_count": 4543,
+            "source_count": 5,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "MS",
+            "name": "Mato Grosso do Sul",
+            "item_count": 7015,
+            "source_count": 6,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "MT",
+            "name": "Mato Grosso",
+            "item_count": 3866,
+            "source_count": 7,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "PA",
+            "name": "Pará",
+            "item_count": 8280,
+            "source_count": 8,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "PB",
+            "name": "Paraíba",
+            "item_count": 5235,
+            "source_count": 3,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "PE",
+            "name": "Pernambuco",
+            "item_count": 11693,
+            "source_count": 20,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "PI",
+            "name": "Piauí",
+            "item_count": 4385,
+            "source_count": 7,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "PR",
+            "name": "Paraná",
+            "item_count": 9429,
+            "source_count": 9,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "RJ",
+            "name": "Rio de Janeiro",
+            "item_count": 8765,
+            "source_count": 6,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "RN",
+            "name": "Rio Grande do Norte",
+            "item_count": 13957,
+            "source_count": 10,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "RO",
+            "name": "Rondônia",
+            "item_count": 7752,
+            "source_count": 8,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "RR",
+            "name": "Roraima",
+            "item_count": 3385,
+            "source_count": 4,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "RS",
+            "name": "Rio Grande do Sul",
+            "item_count": 6712,
+            "source_count": 4,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "SC",
+            "name": "Santa Catarina",
+            "item_count": 16216,
+            "source_count": 12,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "SE",
+            "name": "Sergipe",
+            "item_count": 5893,
+            "source_count": 10,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "SP",
+            "name": "São Paulo",
+            "item_count": 9071,
+            "source_count": 5,
+            "ready": true,
+            "status": "verificado",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          },
+          {
+            "uf": "TO",
+            "name": "Tocantins",
+            "item_count": 8279,
+            "source_count": 65,
+            "ready": false,
+            "status": "processamento_parcial",
+            "stages": [
+              "EF",
+              "EI",
+              "EM"
+            ]
+          }
+        ],
+        "total": 27,
+        "methodology": "UF pronta exige correspondência exata entre inventário de fontes e recortes, prova de revalidação vinculada à publicação, reconciliação e evidências ACE-01; um marcador ready isolado não basta."
+      }
+    },
+    {
+      "url": "http://localhost:3111/api/v1/publicacoes",
+      "status": 200,
+      "body": {
+        "publication": "ca-41c0553542d47d558786",
+        "data": [
+          {
+            "id": "ca-update-eca79f490623fc39addc954989d5e83f",
+            "schema_version": "1.1.0",
+            "created_at": "2026-11-01T17:00:13.791Z",
+            "extraction_revision": "page-cell-v1.5.0",
+            "mapping_revision": "documented-code-rules-v1.2.0",
+            "sha256": "b63fa9b66d396a9c07ff69cfd617cafc20035abe004392252501ac9796ad6952",
+            "storage_format": "relational-v1",
+            "artifact_manifest_sha256": "b63fa9b66d396a9c07ff69cfd617cafc20035abe004392252501ac9796ad6952",
+            "checksum_kind": "artifact-manifest-sha256",
+            "item_count": 207285,
+            "source_count": 303,
+            "relation_count": 57423,
+            "changelog": [
+              {
+                "type": "initial_source_collection",
+                "description": "Primeira coleta destas edições, sem inventar histórico oficial anterior."
+              },
+              {
+                "type": "extraction_revision",
+                "revision": "page-cell-v1.5.0",
+                "description": "Revisão identificada de extração/identificadores, regras documentadas e geometria. Não representa alteração oficial de currículo."
+              },
+              {
+                "type": "extraction_correction",
+                "method": "documented-same-id-text-correction-v1",
+                "proofs": [
+                  {
+                    "path": "docs/evidence/source-audit-ac/ac-cru-em-em13cnt307-text-correction-proof-20261031.json",
+                    "sha256": "74464626585a20cf969924f07ad2bdd3c8920fcabc492fefbce40f79871d1d0b",
+                    "selector": {
+                      "code": "EM13CNT307",
+                      "item_id": "ca:ac-cru-em:c17ec3acf54fb31d73ae",
+                      "source_id": "ac-cru-em",
+                      "physical_page": 58
+                    }
+                  }
+                ],
+                "reason": "OCR/layout extraction mixed this skill with the neighboring Conteúdo Programático and Metodologia paragraphs. The source PDF and page image show the exact same-code skill body within the pinned Habilidades e Competências heading. The correction is limited to literal text; the unreviewed source position remains unchanged.",
+                "item_id": "ca:ac-cru-em:c17ec3acf54fb31d73ae",
+                "same_id": true,
+                "actor_id": "curriculos-abertos:ac-cru-em-literal-correction",
+                "source_id": "ac-cru-em",
+                "actor_type": "automated",
+                "after_text": "Analisar as propriedades dos materiais para avaliar a adequação de seu uso em diferentes aplicações (industriais, cotidianas, arquitetônicas ou tecnológicas) e/ ou propor soluções seguras e sustentáveis considerando seu contexto local e cotidiano.",
+                "before_text": "Analisar aplicações (industriais, sustentáveis considerando empedra mais? Por fogo e gelo (nem todo micro-ondas e a química coletadas junto aos cozinha.",
+                "ledger_path": "data/manifests/uncoded/ac-cru-em-em13cnt307-text-corrections-v1.json",
+                "ledger_sha256": "9dbaa38236e1e6fec1a3c2f5f781f3d975a5cb0865153ddd62502c9dc73d30c4",
+                "artifact_sha256": "9ff75d1d5d9397aa145dccedd8023a01ed3b862692f58bb7d2cb2c84fc7602ad",
+                "observed_effect": "corrects_text_in_pinned_base",
+                "after_text_sha256": "40a78ef06fa438b65588da0cecb41085d5252cd46a7c7be8fa631109a7f738b6",
+                "before_text_sha256": "9a3299ddb824d94ed79f89715d7afbf13f990b0dcfb1a9dc81ef80264c5fc96f",
+                "effect_base_publication": "ca-7d302a9c674a97b83278",
+                "effect_base_publication_sha256": "be4427301b0300d3ac751f9bb0627216ad84e5be16b9b733273e71522ec5360d",
+                "current_base_before_text_sha256": "9a3299ddb824d94ed79f89715d7afbf13f990b0dcfb1a9dc81ef80264c5fc96f",
+                "previous_publications_immutable": true,
+                "official_curriculum_edition_changed": false,
+                "base_before_matches_documented_before": true
+              },
+              {
+                "type": "source_update",
+                "description": "Substituição delimitada de fontes sobre base publicada imutável. Demais fontes, itens, relações e cobertura preservados; não representa mudança oficial dos currículos.",
+                "raw_publication": "ca-e30b13fd827f056f79a0",
+                "base_publication": "ca-7d302a9c674a97b83278",
+                "target_source_ids": [
+                  "ac-cru-ei-ef",
+                  "ac-cru-em",
+                  "es-resolucao-cee-es-no-5-190-2018-ei-e-ef",
+                  "es-resolucao-cee-es-no-5-777-2020-ensino-medio",
+                  "pi-parecer-190-2025",
+                  "sp-curriculo-eief-isbn",
+                  "sp-curriculo-em-isbn",
+                  "sp-educacao-digital-midiatica-2026",
+                  "sp-seduc156-anexos-matrizes-2026",
+                  "sp-seduc156-corpo-2026"
+                ],
+                "raw_artifact_sha256": "0f444e874a9c6ec772597cb01c36270daa0881a0e3d8ce4e92c98e9413e0b202"
+              },
+              {
+                "type": "source_item_visual_transcription_correction",
+                "item_ids": [
+                  "ca:am-aprovacao-em-85-2021:048898c42b5f972f1020",
+                  "ca:am-aprovacao-em-85-2021:ca2d9953cc7c7929a487"
+                ],
+                "source_id": "am-aprovacao-em-85-2021",
+                "description": "Substituição da transcrição OCR dos dois trechos normativos pela transcrição visual conferida nas páginas originais; nenhuma regra curricular foi alterada."
+              },
+              {
+                "type": "source_update",
+                "description": "Substituição delimitada de fontes sobre base publicada imutável. Demais fontes, itens, relações e cobertura preservados; não representa mudança oficial dos currículos.",
+                "raw_publication": "ca-6322847fcb22f153fcd1",
+                "base_publication": "ca-41c0553542d47d558786",
+                "target_source_ids": [
+                  "sp-curriculo-eief-isbn",
+                  "sp-curriculo-em-isbn",
+                  "sp-educacao-digital-midiatica-2026",
+                  "sp-seduc156-anexos-matrizes-2026",
+                  "sp-seduc156-corpo-2026"
+                ],
+                "raw_artifact_sha256": "fbdc9c37556e0ce5946db2dd8d8550ad28b9b27a650d94c3cbd2a1e3c4166a41"
+              }
+            ],
+            "is_default": false
+          },
+          {
+            "id": "ca-41c0553542d47d558786",
+            "schema_version": "1.1.0",
+            "created_at": "2026-11-01T09:19:38.072Z",
+            "extraction_revision": "page-cell-v1.5.0",
+            "mapping_revision": "documented-code-rules-v1.2.0",
+            "sha256": "23e96c1871d109c424a1f279ad30ad465bce82a6bcf0d9e1ae85d3e77ffff850",
+            "storage_format": "relational-v1",
+            "artifact_manifest_sha256": "23e96c1871d109c424a1f279ad30ad465bce82a6bcf0d9e1ae85d3e77ffff850",
+            "checksum_kind": "artifact-manifest-sha256",
+            "item_count": 207285,
+            "source_count": 303,
+            "relation_count": 57423,
+            "changelog": [
+              {
+                "type": "initial_source_collection",
+                "description": "Primeira coleta destas edições, sem inventar histórico oficial anterior."
+              },
+              {
+                "type": "extraction_revision",
+                "revision": "page-cell-v1.5.0",
+                "description": "Revisão identificada de extração/identificadores, regras documentadas e geometria. Não representa alteração oficial de currículo."
+              },
+              {
+                "type": "extraction_correction",
+                "method": "documented-same-id-text-correction-v1",
+                "proofs": [
+                  {
+                    "path": "docs/evidence/source-audit-ac/ac-cru-em-em13cnt307-text-correction-proof-20261031.json",
+                    "sha256": "74464626585a20cf969924f07ad2bdd3c8920fcabc492fefbce40f79871d1d0b",
+                    "selector": {
+                      "code": "EM13CNT307",
+                      "item_id": "ca:ac-cru-em:c17ec3acf54fb31d73ae",
+                      "source_id": "ac-cru-em",
+                      "physical_page": 58
+                    }
+                  }
+                ],
+                "reason": "OCR/layout extraction mixed this skill with the neighboring Conteúdo Programático and Metodologia paragraphs. The source PDF and page image show the exact same-code skill body within the pinned Habilidades e Competências heading. The correction is limited to literal text; the unreviewed source position remains unchanged.",
+                "item_id": "ca:ac-cru-em:c17ec3acf54fb31d73ae",
+                "same_id": true,
+                "actor_id": "curriculos-abertos:ac-cru-em-literal-correction",
+                "source_id": "ac-cru-em",
+                "actor_type": "automated",
+                "after_text": "Analisar as propriedades dos materiais para avaliar a adequação de seu uso em diferentes aplicações (industriais, cotidianas, arquitetônicas ou tecnológicas) e/ ou propor soluções seguras e sustentáveis considerando seu contexto local e cotidiano.",
+                "before_text": "Analisar aplicações (industriais, sustentáveis considerando empedra mais? Por fogo e gelo (nem todo micro-ondas e a química coletadas junto aos cozinha.",
+                "ledger_path": "data/manifests/uncoded/ac-cru-em-em13cnt307-text-corrections-v1.json",
+                "ledger_sha256": "9dbaa38236e1e6fec1a3c2f5f781f3d975a5cb0865153ddd62502c9dc73d30c4",
+                "artifact_sha256": "9ff75d1d5d9397aa145dccedd8023a01ed3b862692f58bb7d2cb2c84fc7602ad",
+                "observed_effect": "corrects_text_in_pinned_base",
+                "after_text_sha256": "40a78ef06fa438b65588da0cecb41085d5252cd46a7c7be8fa631109a7f738b6",
+                "before_text_sha256": "9a3299ddb824d94ed79f89715d7afbf13f990b0dcfb1a9dc81ef80264c5fc96f",
+                "effect_base_publication": "ca-7d302a9c674a97b83278",
+                "effect_base_publication_sha256": "be4427301b0300d3ac751f9bb0627216ad84e5be16b9b733273e71522ec5360d",
+                "current_base_before_text_sha256": "9a3299ddb824d94ed79f89715d7afbf13f990b0dcfb1a9dc81ef80264c5fc96f",
+                "previous_publications_immutable": true,
+                "official_curriculum_edition_changed": false,
+                "base_before_matches_documented_before": true
+              },
+              {
+                "type": "source_update",
+                "description": "Substituição delimitada de fontes sobre base publicada imutável. Demais fontes, itens, relações e cobertura preservados; não representa mudança oficial dos currículos.",
+                "raw_publication": "ca-e30b13fd827f056f79a0",
+                "base_publication": "ca-7d302a9c674a97b83278",
+                "target_source_ids": [
+                  "ac-cru-ei-ef",
+                  "ac-cru-em",
+                  "es-resolucao-cee-es-no-5-190-2018-ei-e-ef",
+                  "es-resolucao-cee-es-no-5-777-2020-ensino-medio",
+                  "pi-parecer-190-2025",
+                  "sp-curriculo-eief-isbn",
+                  "sp-curriculo-em-isbn",
+                  "sp-educacao-digital-midiatica-2026",
+                  "sp-seduc156-anexos-matrizes-2026",
+                  "sp-seduc156-corpo-2026"
+                ],
+                "raw_artifact_sha256": "0f444e874a9c6ec772597cb01c36270daa0881a0e3d8ce4e92c98e9413e0b202"
+              },
+              {
+                "type": "source_item_visual_transcription_correction",
+                "item_ids": [
+                  "ca:am-aprovacao-em-85-2021:048898c42b5f972f1020",
+                  "ca:am-aprovacao-em-85-2021:ca2d9953cc7c7929a487"
+                ],
+                "source_id": "am-aprovacao-em-85-2021",
+                "description": "Substituição da transcrição OCR dos dois trechos normativos pela transcrição visual conferida nas páginas originais; nenhuma regra curricular foi alterada."
+              }
+            ],
+            "is_default": true
+          }
+        ],
+        "total": 2
+      }
+    }
+  ]
+}

@@ -2,15 +2,19 @@
 import {spawnSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import {mkdirSync,writeFileSync} from 'node:fs';
+import {dirname,isAbsolute,relative,resolve,sep} from 'node:path';
 import {sourceTreeHash} from './release-check';
 try{process.loadEnvFile('.env');}catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;}
 const imageIndex=process.argv.indexOf('--image');
 const image=imageIndex>=0?process.argv[imageIndex+1]:`curriculos-abertos:${process.env.RELEASE_TAG||'local'}`;
 const probeIndex=process.argv.indexOf('--probe-name');const configuredProbe=probeIndex>=0?process.argv[probeIndex+1]:undefined;
 const qaRunIndex=process.argv.indexOf('--qa-run-id'),qaRunId=qaRunIndex>=0?process.argv[qaRunIndex+1]:undefined;
+const outputIndex=process.argv.indexOf('--output'),configuredOutput=outputIndex>=0?process.argv[outputIndex+1]:undefined;
 if(qaRunId!==undefined&&!/^qa-[a-z0-9-]+$/.test(qaRunId))throw new Error('Identidade de execução QA inválida.');
 if(configuredProbe!==undefined&&!(qaRunId?/^curriculos-qa-command-[a-f0-9-]{36}$/:/^curriculos-image-verify-[a-f0-9-]{36}$/).test(configuredProbe))throw new Error('Nome de probe de imagem fora do isolamento.');
 if(qaRunId&&!configuredProbe)throw new Error('Execução QA exige probe previamente registrado.');
+const reportPath=configuredOutput?resolve(configuredOutput):resolve('docs/evidence/image-files-verification.json');
+if(qaRunId){const runRoot=resolve('var/jobs',qaRunId),inside=relative(runRoot,reportPath);if(!configuredOutput||isAbsolute(configuredOutput)||inside==='..'||inside.startsWith('..'+sep)||isAbsolute(inside))throw new Error('Relatório da verificação QA deve permanecer no diretório imutável da execução.');}
 const started_at=new Date().toISOString(),name=configuredProbe??'curriculos-image-verify-'+randomUUID(),probeOwner=randomUUID();
 const report:Record<string,unknown>={schema_version:1,started_at,image,network:'none',read_only:true,runtime_secrets_injected:false,probe_name:name,probe_owner:probeOwner,passed:false};
 let created=false;
@@ -32,5 +36,5 @@ try{
 }catch(error){report.error=error instanceof Error?error.message:String(error);console.error(JSON.stringify({event:'image_verification_failed',image,error:report.error}));process.exitCode=1;}
 finally{
  if(created){const inspected=spawnSync('docker',['inspect',name],{encoding:'utf8',timeout:15000,maxBuffer:2*1024*1024});if(inspected.status===0){try{const container=JSON.parse(inspected.stdout)[0];if(container?.Config?.Labels?.['org.curriculos-abertos.image-verification']===probeOwner&&/^[a-f0-9]{64}$/.test(container.Id)){const removed=spawnSync('docker',['rm','-f',container.Id],{encoding:'utf8',timeout:15000,maxBuffer:1024*1024});if(removed.status!==0)report.probe_cleanup_failed=true;}else report.probe_cleanup_refused_foreign_owner=true;}catch{report.probe_cleanup_failed=true;}}else if(!/No such (object|container)/i.test(inspected.stderr))report.probe_cleanup_failed=true;}
- report.completed_at=new Date().toISOString();mkdirSync('docs/evidence',{recursive:true});writeFileSync('docs/evidence/image-files-verification.json',JSON.stringify(report,null,2)+'\n');
+ report.completed_at=new Date().toISOString();mkdirSync(dirname(reportPath),{recursive:true});writeFileSync(reportPath,JSON.stringify(report,null,2)+'\n');
 }

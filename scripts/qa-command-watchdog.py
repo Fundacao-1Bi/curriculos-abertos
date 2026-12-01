@@ -131,6 +131,14 @@ def validate_control(path):
     operation = control.get('owned_database_operation')
     if operation is not None:
         validate_database_operation(operation)
+    monitored = control.get('host_receipt_qa_databases')
+    if monitored is not None:
+        if (not isinstance(monitored, list) or len(monitored) != 2 or
+                any(not isinstance(row, dict) or set(row) != {'project', 'container_id'} or
+                    not isinstance(row['project'], str) or not re.fullmatch(r'curriculos-abertos-clean-[a-z0-9-]+', row['project']) or
+                    not isinstance(row['container_id'], str) or not re.fullmatch(r'[a-f0-9]{64}', row['container_id']) for row in monitored) or
+                len({row['project'] for row in monitored}) != 2 or len({row['container_id'] for row in monitored}) != 2):
+            raise WatchdogError('Invalid retained QA database monitor')
     return control
 
 
@@ -224,20 +232,58 @@ def stop_owned_database_operation(operation, docker_run=subprocess.run):
     return proof
 
 
-def docker_free(container_id):
-    script = ("const fs=require('fs');const s=fs.statfsSync('/app/var');"
-              "console.log(JSON.stringify({bytes:s.bavail*s.bsize}))")
-    result = subprocess.run(['docker', 'exec', container_id, 'node', '-e', script],
-                            capture_output=True, text=True, timeout=1)
+def docker_free(container_id, probe_kind='app'):
+    if probe_kind == 'app':
+        script = ("const fs=require('fs');const s=fs.statfsSync('/app/var');"
+                  "console.log(JSON.stringify({bytes:s.bavail*s.bsize}))")
+        command = ['docker', 'exec', container_id, 'node', '-e', script]
+    elif probe_kind == 'db':
+        command = ['docker', 'exec', container_id, 'df', '-Pk', '/var/lib/postgresql/data']
+    else:
+        raise WatchdogError('Unsupported Docker capacity probe kind')
+    result = subprocess.run(command, capture_output=True, text=True, timeout=5)
     if result.returncode or result.stderr.strip():
         raise WatchdogError('Docker capacity probe failed')
     try:
-        value = json.loads(result.stdout)['bytes']
+        if probe_kind == 'db':
+            value = int(result.stdout.splitlines()[-1].split()[3]) * 1024
+        else:
+            value = json.loads(result.stdout)['bytes']
     except (ValueError, KeyError, TypeError):
         raise WatchdogError('Invalid Docker capacity response')
     if not isinstance(value, int) or isinstance(value, bool) or value < 0:
         raise WatchdogError('Invalid Docker free bytes')
     return value
+
+
+def host_receipt_jobs_idle(databases):
+    """Read-only, fail-closed check of the exact retained QA DBs."""
+    inspection = subprocess.run(['docker', 'inspect', *[row['container_id'] for row in databases]],
+                                capture_output=True, text=True, timeout=4)
+    if inspection.returncode or inspection.stderr.strip():
+        raise WatchdogError('host_receipt_db_inspection_failed')
+    try:
+        details = json.loads(inspection.stdout)
+        if not isinstance(details, list) or len(details) != len(databases):
+            raise ValueError('incomplete database inspection')
+        by_id = {item['Id']: item for item in details}
+        for row in databases:
+            item = by_id[row['container_id']]
+            labels = item['Config']['Labels']
+            if (labels.get('com.docker.compose.project') != row['project'] or
+                    labels.get('com.docker.compose.service') != 'db' or item['State']['Running'] is not True):
+                raise ValueError('database identity changed')
+            result = subprocess.run(['docker', 'exec', row['container_id'], 'psql', '-U', 'curriculos_qa',
+                                     '-d', 'curriculos_qa', '-At', '-v', 'ON_ERROR_STOP=1', '-c',
+                                     "SELECT count(*) FROM jobs WHERE status IN ('queued','running')"],
+                                    capture_output=True, text=True, timeout=4)
+            if result.returncode or result.stderr.strip():
+                raise ValueError('database jobs inspection failed')
+            if int(result.stdout.strip()) != 0:
+                raise WatchdogError('host_receipt_active_jobs')
+    except (KeyError, TypeError, ValueError) as error:
+        raise WatchdogError('host_receipt_db_inspection_failed') from error
+    return True
 
 
 def stop_owned_container(owned, docker_run=subprocess.run):
@@ -318,13 +364,15 @@ def group_alive(group):
 
 
 def supervise(control, arguments, host_free=None, identify=None, measure_docker=None,
-              stop_container=None, stop_database=None, poll_seconds=0.1):
+              stop_container=None, stop_database=None, poll_seconds=0.1, check_host_jobs=None):
     """Trusted injected probes exist only for isolated unit tests, not CLI flags."""
     host_free = host_free or (lambda: shutil.disk_usage(control['root']).free)
     identify = identify or identity
-    measure_docker = measure_docker or docker_free
+    measure_docker = measure_docker or (lambda container_id: docker_free(
+        container_id, control.get('docker_probe_kind', 'app')))
     stop_container = stop_container or stop_owned_container
     stop_database = stop_database or stop_owned_database_operation
+    check_host_jobs = check_host_jobs or host_receipt_jobs_idle
     if not arguments:
         raise WatchdogError('A command is required')
     started = time.monotonic()
@@ -340,6 +388,21 @@ def supervise(control, arguments, host_free=None, identify=None, measure_docker=
     pending_probe = None
     last_probe_start = 0.0
     docker_bytes = None
+
+    def probe_docker_capacity():
+        try:
+            return measure_docker(control['docker_probe_container'])
+        except WatchdogError:
+            raise
+        except (OSError, subprocess.SubprocessError, ValueError, TypeError) as error:
+            raise WatchdogError('Docker capacity probe failed') from error
+
+    def probe_external():
+        capacity = probe_docker_capacity() if control.get('docker_probe_container') else None
+        if control.get('host_receipt_qa_databases'):
+            if check_host_jobs(control['host_receipt_qa_databases']) is not True:
+                raise WatchdogError('host_receipt_db_inspection_failed')
+        return capacity
 
     def interrupted(signum, _frame):
         signal_seen.append(signum)
@@ -365,8 +428,8 @@ def supervise(control, arguments, host_free=None, identify=None, measure_docker=
     try:
         if not same_identity(identify(control['parent']['pid']), control['parent']):
             raise WatchdogError('parent_identity_mismatch')
-        if control.get('docker_probe_container'):
-            docker_bytes = measure_docker(control['docker_probe_container'])
+        if control.get('docker_probe_container') or control.get('host_receipt_qa_databases'):
+            docker_bytes = probe_external()
             pool = ThreadPoolExecutor(max_workers=1)
         snapshot()
         exclusive_json(control['ready_path'], {
@@ -403,19 +466,30 @@ def supervise(control, arguments, host_free=None, identify=None, measure_docker=
             if pool:
                 if pending_probe and pending_probe.done():
                     docker_bytes = pending_probe.result()
-                    if not isinstance(docker_bytes, int) or isinstance(docker_bytes, bool) or docker_bytes < 0:
+                    if control.get('docker_probe_container') and (not isinstance(docker_bytes, int) or isinstance(docker_bytes, bool) or docker_bytes < 0):
                         raise WatchdogError('invalid_docker_capacity')
                     pending_probe = None
-                if pending_probe and time.monotonic() - last_probe_start > 2:
+                if pending_probe and time.monotonic() - last_probe_start > (14 if control.get('host_receipt_qa_databases') else 6):
                     raise WatchdogError('docker_probe_timeout')
                 if pending_probe is None and time.monotonic() - last_probe_start >= 0.5:
                     last_probe_start = time.monotonic()
-                    pending_probe = pool.submit(measure_docker, control['docker_probe_container'])
+                    pending_probe = pool.submit(probe_external)
             snapshot()
             returncode = child.poll()
             if returncode is not None:
                 if group_alive(child.pid):
                     raise WatchdogError('background_descendants_remaining')
+                if control.get('host_receipt_qa_databases'):
+                    # Never discard an in-flight observation: it may have seen
+                    # a job which stopped before the final synchronous check.
+                    if pending_probe is not None:
+                        try:
+                            docker_bytes = pending_probe.result(timeout=14)
+                        except TimeoutError as error:
+                            raise WatchdogError('docker_probe_timeout') from error
+                        pending_probe = None
+                    docker_bytes = probe_external()
+                    snapshot()
                 report['exit_code'] = returncode if returncode >= 0 else 128 - returncode
                 report['reason'] = 'command_completed' if returncode == 0 else 'command_failed'
                 if returncode:

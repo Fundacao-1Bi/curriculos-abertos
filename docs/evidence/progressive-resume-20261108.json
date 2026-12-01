@@ -1,0 +1,533 @@
+{
+  "schema": "curriculos/progressive-resume/1",
+  "as_of": "2026-11-08",
+  "role": "private_progressive_candidate",
+  "candidate": {
+    "path": "data/bundles/se-em-beta-two-scope-20261107-r1/snapshot.manifest.json",
+    "id": "ca-072b72d738a73f0c9603",
+    "sha256": "2067c5262d8598ef5fc95defbf072b80f5b3501403fd0ea3fffe7d41f46e8400"
+  },
+  "overlay": {
+    "path": "var/jobs/progressive-overlay-gate-20261107-r1/inventory-overlay-v1.json",
+    "sha256": "3f5337b5feeace60ac6ee15e684089a303a3a7c76f96ba4388faf7e345b741e0",
+    "inventory_sha256": "b21bbc9d515c0b0fe3f0ed5623a86a6cb139981ae65029c00e7f40bb92308e2a",
+    "source_ids": [
+      "ce-dcrc-ei-ef-2019",
+      "ce-dcrc-em-2021",
+      "pa-dcepa-ei-ef",
+      "pa-dcepa-em",
+      "rs-rcg-ei-2018",
+      "se-curriculo-ei-ef",
+      "sp-curriculo-eief-isbn",
+      "sp-curriculo-em-isbn",
+      "to-dct-ei"
+    ]
+  },
+  "gate": {
+    "path": "var/jobs/progressive-overlay-gate-20261107-r1/progressive-gate-report.json",
+    "sha256": "82ee680b80b89fe9335227315f5c7e13b369c16c6de05bb98cb83d9bd7698c00"
+  },
+  "progressive": {
+    "ready_ufs": [
+      "CE",
+      "PA",
+      "SP"
+    ],
+    "required_ufs": 27,
+    "ready_scopes": 73,
+    "required_scopes": 494
+  },
+  "historical_integral": {
+    "base": {
+      "path": "data/bundles/common-base-20261105/snapshot.manifest.json",
+      "id": "ca-ded979edfd000badc9ec",
+      "sha256": "03d3a7d990511079a1dfdf9aab9daf49446e3906bdd16a0437470c1302eaac55"
+    },
+    "ufs": [
+      "SP"
+    ],
+    "required_ufs": 27,
+    "scopes": 23,
+    "as_of": "2026-11-05",
+    "report": {
+      "path": "docs/evidence/common-base-20261105/integral-release-check.json",
+      "sha256": "6491125359a53924d9cd027b1c54c2b25af2af364aed15169647fc4488de4322"
+    }
+  },
+  "published_pointer_observation": {
+    "path": "data/bundles/latest.json",
+    "id": "ca-7d302a9c674a97b83278",
+    "observed_sha256": "dfc9e7b208d2dc0a814d3484900baf6b3f7937ffe514539c9370fb52be1881bd"
+  },
+  "gate_inputs": {
+    "data/bundles/common-base-20261105/snapshot.manifest.json": "03d3a7d990511079a1dfdf9aab9daf49446e3906bdd16a0437470c1302eaac55",
+    "data/bundles/to-ei-progressive-census-20261107-r1/snapshot.manifest.json": "84d0bd7377ad76068aa75b64c49e5287f39f92076ee02ba4ee7a740759fe8bce",
+    "data/bundles/se-em-beta-two-scope-20261107-r1/snapshot.manifest.json": "2067c5262d8598ef5fc95defbf072b80f5b3501403fd0ea3fffe7d41f46e8400",
+    "var/jobs/to-ei-progressive-census-20261107-r1/reports/progressive-overlay-v1.json": "1a5ffb2d066d939617e3f84cd1286564c5199aa059956e0bc7daf19c2313e0a5",
+    "data/manifests/northeast.json": "43b235ed3f9f648fdd5db01dede6a09b7aacd1d9dd9393684f2a35cb6ac2ff15",
+    "pipeline/release_check.py": "891d2740ce9f0c3ed78fe89a76d15056b57ec596956243086d99e798c6a0c24a",
+    "pipeline/distribution.py": "bf4d28de8644266ddc918f062557bf68c6c25c47bafe1405d1cf44333b9430d7",
+    "pipeline/validate_artifact.py": "d63da9ed037c5765815e14fa31f302c08e024b2a3a698d7fbba68e3b3eb97824",
+    "pipeline/documentary_roles.py": "b3ec143b4bfcfe9f14cf5f7e4d7cca2d50ebea9802a72ae8da4e1db1b0570c90",
+    "pipeline/progressive_census.py": "a0054229d12795f6ada71dbf307b5d8d047178e11da6ae88ff0499a67b78af9f",
+    "pipeline/progressive_delivery.py": "acb7e44cd61a753b52eff631c2b5e9ce3c13971302c46e1016d0b71be87ecd28",
+    "pipeline/progressive_dependencies.py": "1219110bbfbfc158252c9870d5bb1adf990942f5fd720ca097e0bf09cf879dcf",
+    "pipeline/progressive_ei_typographic_equivalence.py": "2c312219dddf108ba078140e23ea5a79a10f462b2bc8a3220f395835468995c9",
+    "pipeline/progressive_horizontal_typographic_equivalence.py": "a9e5ac48430e8cb5a6971ff5fff2b666f1f6c8a9c773f08bc87dfc8e4e3ce9dd",
+    "pipeline/progressive_inventory_overlay.py": "c897469eaf047ef827c8023bf9fb7540d01f1dde866ec16d29e1f63c765760c5",
+    "pipeline/progressive_literal_attestation.py": "2a73052c6eb46b25d702cf34684d90c69335addfba8a2251eeb9f3db28cf797a",
+    "pipeline/progressive_literal_text.py": "5269fd35acd91c290bd8082bb03dc5d0e2cb41f3782cce6b8f0dbc8a260c672f",
+    "pipeline/progressive_ocr.py": "13ac02a09f6c88c619fae189597003afefac79705e19a5074579b7dc65d7c5fd",
+    "pipeline/progressive_official_attestation.py": "4c2adc1b2dd983c01b8c152087f807a2ac0b6a971471b7ef6039772e1a1e79a4",
+    "pipeline/progressive_to_equivalence.py": "d96aa79693ede50883e932b713eeedad45949b19ff470f973ee72a3a0dab0e6d",
+    "pipeline/progressive_to_position.py": "247e4f6b32de70b3feeddbd6e524e22bd03f6e7aad90f32166f1ab18a795b9fa",
+    "pipeline/progressive_typographic_equivalence.py": "91f6b108ed0a93bfe6c53a3c46dc5b4eb1b00c30e567eb45453f8a6978687d69",
+    "pipeline/progressive_uncoded_competency_wrap.py": "6544769afbf33372f01654f3dea2e332fb36ac304441a44ca0506e0707804b5a"
+  },
+  "inventory_files": {
+    "data/manifests/bncc-southeast.json": "a8a82a1ed36e9d1cf9d31a4435c39a5bcc439391dd6b5be46a2db9712a3812f1",
+    "data/manifests/central-south.json": "8d9122c41041446e056e5377ee30cdf8d7d88a15cc8b5b43cff847c2c39b9d9e",
+    "data/manifests/ma-current-supplement.json": "5e9a4ef9c8a6a9f32f6c24d4696d7508f134e50d5c2ae972ecc8386dc288794f",
+    "data/manifests/north.json": "113baa8343f2ea4e542a07b93481c08a451ac905c14eb438173a02a42d346d71",
+    "data/manifests/northeast.json": "43b235ed3f9f648fdd5db01dede6a09b7aacd1d9dd9393684f2a35cb6ac2ff15",
+    "data/manifests/pe-current-supplement.json": "b338aca687ba2ff094d1b5fb21afdec36f4938f927381bd5931339ab029d5075",
+    "data/manifests/southeast-code-inventory.json": "b1eebc32d662dd22e7dc141b82eb8c968d3e91725e49a6c97e89b958831aa337"
+  },
+  "proofs": [
+    {
+      "path": "var/jobs/progressive-overlay-gate-20261107-r1/retention.json",
+      "sha256": "61c894a5fafc81df6d0062a97ddb363de57d8d84f42b909765e0849dd4554a96"
+    },
+    {
+      "path": "var/jobs/se-em-beta-two-scope-20261107-r1/reports/composition-result.json",
+      "sha256": "3115edbab9722642704bf911b50b14fe35e490741cb31f631e553ba98fc69747"
+    }
+  ],
+  "lineage_newest_first": [
+    {
+      "id": "ca-072b72d738a73f0c9603",
+      "manifest": {
+        "path": "data/bundles/se-em-beta-two-scope-20261107-r1/snapshot.manifest.json",
+        "sha256": "2067c5262d8598ef5fc95defbf072b80f5b3501403fd0ea3fffe7d41f46e8400"
+      },
+      "plan": {
+        "path": "var/jobs/se-em-beta-two-scope-20261107-r1/composition-plan.json",
+        "sha256": "b0e4d5566bf89d1f3618c7baade2fa0a6b7fb3db3e6ab20827618ef597815371"
+      },
+      "preservation": {
+        "path": "data/bundles/se-em-beta-two-scope-20261107-r1/preservation-report.json",
+        "sha256": "c792ffe01fe731b470771d4a98d6680b79301e0c6b42fa0e4c87536ad138b229"
+      },
+      "source_ids": [
+        "se-curriculo-em"
+      ]
+    },
+    {
+      "id": "ca-e1a6a51b869feca4abaa",
+      "manifest": {
+        "path": "data/bundles/to-ei-progressive-census-20261107-r1/snapshot.manifest.json",
+        "sha256": "84d0bd7377ad76068aa75b64c49e5287f39f92076ee02ba4ee7a740759fe8bce"
+      },
+      "plan": {
+        "path": "var/jobs/to-ei-progressive-census-20261107-r1/reports/composition-plan-v1.json",
+        "sha256": "2a6b4ec2f334156712ffc776475521d27ccc5ff6b70755abed97c157c2d5bb34"
+      },
+      "preservation": {
+        "path": "data/bundles/to-ei-progressive-census-20261107-r1/preservation-report.json",
+        "sha256": "64eb8bf075cccd68f4a087181d62e07fef843e007546b8dec0d4ebf4b1009444"
+      },
+      "source_ids": [
+        "to-dct-ei"
+      ]
+    },
+    {
+      "id": "ca-06b510ed6c1ce11824fd",
+      "manifest": {
+        "path": "data/bundles/se-ei-census-candidate-20261107-r1/snapshot.manifest.json",
+        "sha256": "9dae951a4b9b4a12c458de6240e66b40a094d09dc3ace862c147a8a1fe925cfd"
+      },
+      "plan": {
+        "path": "var/jobs/se-ei-census-candidate-20261107-r1/reports/compose-plan-v1.json",
+        "sha256": "0114fec85ed916f2dc3cf47dbfdbc6b713bc26b78bccba2f11f49bc8b220f941"
+      },
+      "preservation": {
+        "path": "data/bundles/se-ei-census-candidate-20261107-r1/preservation-report.json",
+        "sha256": "09010e3c0d6007e2b78e452b3b237fefb2caa9c95e6107f1b7cb60d8b39a0f67"
+      },
+      "source_ids": [
+        "se-curriculo-ei-ef"
+      ]
+    },
+    {
+      "id": "ca-b54877fe555ef0da4c68",
+      "manifest": {
+        "path": "data/bundles/rs-ei-five-scope-candidate-20261107-r1/snapshot.manifest.json",
+        "sha256": "9b236b3fab74ae6c4eda2da43528e81bb3ee67dd7c855eb57c512a463e7dc58f"
+      },
+      "plan": {
+        "path": "var/jobs/rs-ei-five-scope-candidate-20261107-r1/reports/compose-plan-v1.json",
+        "sha256": "2cab9a489df12f5a83d9b1f0a6e118d8040e732d5e26ae2ae18037eae1fcc246"
+      },
+      "preservation": {
+        "path": "data/bundles/rs-ei-five-scope-candidate-20261107-r1/preservation-report.json",
+        "sha256": "a7ca8bf78aa434e8f572f8532ac7dc1baf402c96b731cbfbfaddaf8ee1435142"
+      },
+      "source_ids": [
+        "rs-rcg-ei-2018"
+      ]
+    },
+    {
+      "id": "ca-ccc140688caa1a47c8bc",
+      "manifest": {
+        "path": "data/bundles/ce-em-core-candidate-20261106-r1/snapshot.manifest.json",
+        "sha256": "380067e1385df232ec6b3c034f389f2e2843672e25b1ebf0f935881a5f3a06fa"
+      },
+      "plan": {
+        "path": "var/jobs/ce-em-core-candidate-20261106-r1/reports/compose-plan-v1.json",
+        "sha256": "5b903bf1529e9a4f9e9d77e58d2c2c347e1e53041f5f9ca3fc90de21f6fd6c10"
+      },
+      "preservation": {
+        "path": "data/bundles/ce-em-core-candidate-20261106-r1/preservation-report.json",
+        "sha256": "4c531077f1ba64603c92a8025e9c07ebf36e9448065255cce80925a0fd334069"
+      },
+      "source_ids": [
+        "ce-dcrc-em-2021"
+      ]
+    },
+    {
+      "id": "ca-a3a99ad97fa264f91ec0",
+      "manifest": {
+        "path": "data/bundles/ce-ef-core-candidate-20261106-r1/snapshot.manifest.json",
+        "sha256": "da95840c6fb05d121bd5ce6765ff82222afeee258b8a3e7b38fe971f99d6da0e"
+      },
+      "plan": {
+        "path": "var/jobs/ce-ef-core-candidate-20261106-r1/composition-plan.json",
+        "sha256": "95c56ec01a6cae654c13f1c88a62af938ceb334865b7cf4103cbb3804b8e4b63"
+      },
+      "preservation": {
+        "path": "data/bundles/ce-ef-core-candidate-20261106-r1/preservation-report.json",
+        "sha256": "6cb59d75c3ca5b7b2a59c6e5e9436fb30cf3c236c9a2d39c396bb347839b6432"
+      },
+      "source_ids": [
+        "ce-dcrc-ei-ef-2019"
+      ]
+    },
+    {
+      "id": "ca-6db06206f5e5969be809",
+      "manifest": {
+        "path": "data/bundles/ce-ei-literal-evidence-candidate-20261106-r1/snapshot.manifest.json",
+        "sha256": "3c706aed39319f9f1052554d6115247471d86b994e91234b770d86f9532733c8"
+      },
+      "plan": {
+        "path": "var/jobs/ce-ei-literal-evidence-candidate-20261106-r1/composition-plan.json",
+        "sha256": "fc55e8bc646141604233aa753add224406f6e86aaf0ef3721ffadbe818bf3d1c"
+      },
+      "preservation": {
+        "path": "data/bundles/ce-ei-literal-evidence-candidate-20261106-r1/preservation-report.json",
+        "sha256": "16fde638276ca709d6dcf235a1fa38e737b004f3ad5367e6a7799d0c1f3ecf03"
+      },
+      "source_ids": [
+        "ce-dcrc-ei-ef-2019"
+      ]
+    },
+    {
+      "id": "ca-4114f57eac8c5d691e56",
+      "manifest": {
+        "path": "data/bundles/ce-ei-candidate-20261106-r1/snapshot.manifest.json",
+        "sha256": "44f7060bd375c399772e77a450f4346e22175a91c25a6e579428df8518a6907f"
+      },
+      "plan": {
+        "path": "var/jobs/ce-ei-candidate-20261106-r1/composition-plan.json",
+        "sha256": "a5a4c2d5a378bd4de7842fb87418e4baaf46abcad2c6e91ac52c8c5783c00110"
+      },
+      "preservation": {
+        "path": "data/bundles/ce-ei-candidate-20261106-r1/preservation-report.json",
+        "sha256": "a9115609dcea210ed729a253c1b53bc517e852bb6093895d375bde81281674a7"
+      },
+      "source_ids": [
+        "ce-dcrc-ei-ef-2019"
+      ]
+    },
+    {
+      "id": "ca-ddc48befa7d2cc739099",
+      "manifest": {
+        "path": "data/bundles/pa-em-matematica-candidate-20261106-r1/snapshot.manifest.json",
+        "sha256": "967709ff9bb414f87ac9ae32ffa601a00bccb5eb28ea988d4b8c593543d66c5a"
+      },
+      "plan": {
+        "path": "var/jobs/pa-em-matematica-candidate-20261106-r1/composition-plan.json",
+        "sha256": "5d86dd1393abf065c044ee0b7dea6f6b1d03d23af6a69184f0b1b4e0c5bea5d3"
+      },
+      "preservation": {
+        "path": "data/bundles/pa-em-matematica-candidate-20261106-r1/preservation-report.json",
+        "sha256": "870ca963c441e03ccf39ffb832647e250be609c3d37ddc74fa03bb2b0e306d53"
+      },
+      "source_ids": [
+        "pa-dcepa-em"
+      ]
+    },
+    {
+      "id": "ca-5f4a47a61431fbe6ad6a",
+      "manifest": {
+        "path": "data/bundles/pa-em-linguagens-candidate-20261106-r1/snapshot.manifest.json",
+        "sha256": "c0fc3d4e7c68755cc1ae93440c284e8de4add352119c84e84fa4ea7441f04dbd"
+      },
+      "plan": {
+        "path": "var/jobs/pa-em-linguagens-candidate-20261106-r1/composition-plan.json",
+        "sha256": "aedc1d92a283af217cc79a239567872e14e887033ab640be5dd278bc779af898"
+      },
+      "preservation": {
+        "path": "data/bundles/pa-em-linguagens-candidate-20261106-r1/preservation-report.json",
+        "sha256": "2e0e0b8dc4f3eff9311226b586aa86ac4e3b01a627424a28b7bf963199214391"
+      },
+      "source_ids": [
+        "pa-dcepa-em"
+      ]
+    },
+    {
+      "id": "ca-3e5bf495573cdb83bebc",
+      "manifest": {
+        "path": "data/bundles/pa-em-chsa-candidate-20261106-r1/snapshot.manifest.json",
+        "sha256": "5626fb3e0573db44010b0e8691642b998c2dc5c0a34b10d9529a3f07bd6e05c8"
+      },
+      "plan": {
+        "path": "var/jobs/pa-em-chsa-candidate-20261106-r1/composition-plan.json",
+        "sha256": "81eb1cfdb204e780a3b341f1bebffa1df896a32c294233e5a9132d87c3864d64"
+      },
+      "preservation": {
+        "path": "data/bundles/pa-em-chsa-candidate-20261106-r1/preservation-report.json",
+        "sha256": "303f9155c604ad5cbca7c547bd0d8498fda92bb1054961a5a5f3108cc9a042a9"
+      },
+      "source_ids": [
+        "pa-dcepa-em"
+      ]
+    },
+    {
+      "id": "ca-8743d4a7604911c8432f",
+      "manifest": {
+        "path": "data/bundles/pa-em-natureza-candidate-20261106-r1/snapshot.manifest.json",
+        "sha256": "b3f805168795a0b47d3cf2722c934e57a62032ba8d13af9b9d178a237d48e859"
+      },
+      "plan": {
+        "path": "var/jobs/pa-em-natureza-candidate-20261106-r1/composition-plan.json",
+        "sha256": "c5db47491d2b85b1abfa08d84e3283d81863d840f7a53c925b1cadb245a61c11"
+      },
+      "preservation": {
+        "path": "data/bundles/pa-em-natureza-candidate-20261106-r1/preservation-report.json",
+        "sha256": "62e91c74c9e2f1902c0b4f7ae84a21602d0d56d5122ddddf74e93eb3640581b7"
+      },
+      "source_ids": [
+        "pa-dcepa-em"
+      ]
+    },
+    {
+      "id": "ca-0353cf2072b68d8878ec",
+      "manifest": {
+        "path": "data/bundles/pa-ef-lp-sample-correction-20261106-r5/snapshot.manifest.json",
+        "sha256": "f5e44cf24bbc1593d75f3aac89b1bf1f8c5736e08aa1e22e8cd7653a23067209"
+      },
+      "plan": {
+        "path": "var/jobs/pa-ef-lp-sample-correction-20261106-r5/composition-plan.json",
+        "sha256": "1b322dbdd94ac1935fa354035416a1ec3f69b1a3677ca58a39d302803f592cda"
+      },
+      "preservation": {
+        "path": "data/bundles/pa-ef-lp-sample-correction-20261106-r5/preservation-report.json",
+        "sha256": "a7f145f052d3d65e53604db7318100664e15a3ba92c7c0066c6f15525a901d0a"
+      },
+      "source_ids": []
+    },
+    {
+      "id": "ca-b2f4b6998ee605b8570d",
+      "manifest": {
+        "path": "data/bundles/pa-ef-lp-census-20261106-r4/snapshot.manifest.json",
+        "sha256": "5dd8f9101ec7daa26cbdf07981390609951f7bca4a78d5a90280f1f549bee26c"
+      },
+      "plan": {
+        "path": "var/jobs/pa-ef-lp-census-20261106-r4/composition-plan.json",
+        "sha256": "db840750507e7e87d705021d3af10bde965006e0c0954373b0b14f306c1724f6"
+      },
+      "preservation": {
+        "path": "data/bundles/pa-ef-lp-census-20261106-r4/preservation-report.json",
+        "sha256": "b9152a94be8fee864aa6a036f7202746d576d2aad604af12e60ea2a338ec7dfd"
+      },
+      "source_ids": [
+        "pa-dcepa-ei-ef"
+      ]
+    },
+    {
+      "id": "ca-827ebae46ff6928d43cc",
+      "manifest": {
+        "path": "data/bundles/pa-ef-ef-census-20261106-r3/snapshot.manifest.json",
+        "sha256": "46079fff60ecfae21956b5bcfed13d79fd4d6efa5a303614f534960f0a37b79f"
+      },
+      "plan": {
+        "path": "var/jobs/pa-ef-ef-census-20261106-r3/composition-plan.json",
+        "sha256": "94566bb851fff19f8c340ebcec0e985d8903170ecd1c7373d9afbd5e3acd2bf1"
+      },
+      "preservation": {
+        "path": "data/bundles/pa-ef-ef-census-20261106-r3/preservation-report.json",
+        "sha256": "3e53f24d28fc8df92300bb525ef4b649bbe0dacc9667e43ce73ae0562a0847e8"
+      },
+      "source_ids": [
+        "pa-dcepa-ei-ef"
+      ]
+    },
+    {
+      "id": "ca-1ed72e7a3ec2c7f20d94",
+      "manifest": {
+        "path": "data/bundles/pa-ef-arte-census-20261106-r2/snapshot.manifest.json",
+        "sha256": "f0225c8f096614be41b96fb4fc7b27ec0440d496da7c7d51ca5721b4d4bb6b1a"
+      },
+      "plan": {
+        "path": "var/jobs/pa-ef-arte-census-20261106-r2/composition-plan.json",
+        "sha256": "0d08c9014f40831b891d269300052389bcd30cfbf99bce44477b7147abb068ae"
+      },
+      "preservation": {
+        "path": "data/bundles/pa-ef-arte-census-20261106-r2/preservation-report.json",
+        "sha256": "5cd7d9d4fc451904dd078a17e89c235c1fbb3eae0c0ed9ca4fecf02c1e9ef0a2"
+      },
+      "source_ids": [
+        "pa-dcepa-ei-ef"
+      ]
+    },
+    {
+      "id": "ca-c8358097f35dccbdd370",
+      "manifest": {
+        "path": "data/bundles/pa-ef-arte-census-20261106-r1/snapshot.manifest.json",
+        "sha256": "8f08dd34181bd122651d3155d21af3b46e28094c9449a403e03275748397c1f9"
+      },
+      "plan": {
+        "path": "var/jobs/pa-ef-arte-r3-census-20261106-r1/composition-plan.json",
+        "sha256": "343cd42bda140374010508aa6d6cc8ae70cf3c6d4327fb93d78b79891ecc7195"
+      },
+      "preservation": {
+        "path": "data/bundles/pa-ef-arte-census-20261106-r1/preservation-report.json",
+        "sha256": "bfff8553b8b93592a6ba210da4543dbc4aa02cddccf7ad545988639471707f17"
+      },
+      "source_ids": [
+        "pa-dcepa-ei-ef"
+      ]
+    },
+    {
+      "id": "ca-217dac4fe154c576890f",
+      "manifest": {
+        "path": "data/bundles/pa-ei-census-20261106-r3/snapshot.manifest.json",
+        "sha256": "172bba2762993a8d0f179544a13e2d47b8be249b83bccfea23d544889fd7c4d6"
+      },
+      "plan": {
+        "path": "var/jobs/pa-ei-census-source-review-20261106-r1/composition-plan.json",
+        "sha256": "c32cf3f9e5a6c2ca428b0a78cc55f180287985130fe9dfffb538dd4fa260bc6b"
+      },
+      "preservation": {
+        "path": "data/bundles/pa-ei-census-20261106-r3/preservation-report.json",
+        "sha256": "a74c7cc99f76445c10f1a0fc1873437665b0509f5ca8c163345cd83641268bed"
+      },
+      "source_ids": [
+        "pa-dcepa-ei-ef"
+      ]
+    },
+    {
+      "id": "ca-3c8bc1c6e8a460d39188",
+      "manifest": {
+        "path": "data/bundles/pa-linguagens-census-20261106-r2/snapshot.manifest.json",
+        "sha256": "3cf08016aa51718b448c6fc003d36f13d3d5a2987d78d95f57de20a2e1fa997f"
+      },
+      "plan": {
+        "path": "var/jobs/pa-linguagens-census-candidate-20261106-r2/composition-plan.json",
+        "sha256": "56262d41f1b52498489cbcb39ba2f5eb41fc2ec306240bd0647107f9cb2fed39"
+      },
+      "preservation": {
+        "path": "data/bundles/pa-linguagens-census-20261106-r2/preservation-report.json",
+        "sha256": "3aa4d028f52523ba0e92fac6123d3175b30547e58e47bd819a4b4e26c71e78a0"
+      },
+      "source_ids": [
+        "pa-dcepa-ei-ef"
+      ]
+    },
+    {
+      "id": "ca-8a41d864e04b3a04bfad",
+      "manifest": {
+        "path": "data/bundles/pa-linguagens-census-20261106-r1/snapshot.manifest.json",
+        "sha256": "2b4de4e164dea8c751094ab7bafd3cf63874842fd8c771feec0cd7c3c3d76977"
+      },
+      "plan": {
+        "path": "var/jobs/pa-linguagens-census-candidate-20261106-r1/composition-plan.json",
+        "sha256": "94467dfaf38006ab92c77998b380238adc68162d57590f98c1f155580c6a22e3"
+      },
+      "preservation": {
+        "path": "data/bundles/pa-linguagens-census-20261106-r1/preservation-report.json",
+        "sha256": "0d16b933be8392ae53d81af05454b4aa78edbe24f7409f81b62580c45ce228ba"
+      },
+      "source_ids": [
+        "pa-dcepa-ei-ef"
+      ]
+    },
+    {
+      "id": "ca-53a357124f5ccc12c3ab",
+      "manifest": {
+        "path": "data/bundles/pa-physical-binding-correction-20261106-r1/snapshot.manifest.json",
+        "sha256": "f03f8c5f94a15f7758f3450403453824d4eeeaf050d29597b7eeba110bbafdc4"
+      },
+      "plan": {
+        "path": "var/jobs/pa-candidate-physical-binding-20261106-r1/composition-plan.json",
+        "sha256": "21991984e04d7362f468661146783602f5cf6b141e0a1a09573677e5c4e961db"
+      },
+      "preservation": {
+        "path": "data/bundles/pa-physical-binding-correction-20261106-r1/preservation-report.json",
+        "sha256": "482ab8e0b3756fe1f643de049ca544b57f54b016a1433b355716efad9626ccc3"
+      },
+      "source_ids": [
+        "pa-dcepa-ei-ef"
+      ]
+    },
+    {
+      "id": "ca-e02835f42c5a01ba765f",
+      "manifest": {
+        "path": "data/bundles/sp-pa-combined-20261106-r1/snapshot.manifest.json",
+        "sha256": "196ceecaa92a124e8af0b14911bf7b700b54f13386f42271c81754f26d1e2083"
+      },
+      "plan": {
+        "path": "var/jobs/sp-pa-combined-20261106-r1/composition-plan.json",
+        "sha256": "74635f857f4957fbb564ab64181db49fb233eb52490eacfcf29e556ebe89d025"
+      },
+      "preservation": {
+        "path": "data/bundles/sp-pa-combined-20261106-r1/preservation-report.json",
+        "sha256": "0eef445e50d7003797b3f2621b377af86a808b932b95edbc62fc89c2ec7faea7"
+      },
+      "source_ids": [
+        "pa-dcepa-ei-ef",
+        "pa-dcepa-ei-ef-mec",
+        "pa-dcepa-em"
+      ]
+    },
+    {
+      "id": "ca-481c4b0f19390acd11a6",
+      "manifest": {
+        "path": "data/bundles/sp-progressive-20261105-r1/snapshot.manifest.json",
+        "sha256": "26addbcb7433f73da3d64f44390832337e9bc6e1b249e6493767ac507e740a91"
+      },
+      "plan": {
+        "path": "var/jobs/sp-progressive-20261105-r1/composition-plan.json",
+        "sha256": "e13dabbdbe47cc444053919861c62e233adfcdca80e27e66391f0f1da33b89ea"
+      },
+      "preservation": {
+        "path": "data/bundles/sp-progressive-20261105-r1/preservation-report.json",
+        "sha256": "5d8f012049d330e3148c9f18d0d0df08c63e28507821af2ee3843370036c98a2"
+      },
+      "source_ids": [
+        "sp-curriculo-eief-isbn",
+        "sp-curriculo-em-isbn"
+      ]
+    }
+  ],
+  "retention_scope": "Cadeia de manifestos, planos, provas de preservação e seus shards até a base comum. O verificador também confere as entradas declaradas pelo gate, os PDFs do overlay e do alvo SE-EM. Preserve à parte as fontes restantes, recibos, rascunhos, registros de execução, bancos e backups.",
+  "verification_code": {
+    "pipeline/ingest.py": "2f66450327bbb3f37d815e02574ca3e656d39d82374661b7bec08796a4281543",
+    "pipeline/runtime.py": "2c0af19c250a4abaa47a32fe343d0716a747840a78848733e8c17652bd615bce"
+  },
+  "common_pointer_observation": {
+    "path": "data/bundles/continuation.json",
+    "observed_sha256": "434aafc590ec2cba68cf4fad2ea309df75ad4d64dab4c8963dae95b02cf253de",
+    "id": "ca-ded979edfd000badc9ec"
+  }
+}

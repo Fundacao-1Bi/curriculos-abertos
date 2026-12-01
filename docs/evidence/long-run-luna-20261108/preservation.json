@@ -1,0 +1,45 @@
+{
+  "state": "verified",
+  "verified_at": "2026-11-09T02:36:39.272013+00:00",
+  "location": "/Users/otacilio.maia/.local/share/curriculos-abertos/checkpoints/luna-progressive-20261108-r1",
+  "git_head": "dcc76129617cc75417ca16f114b1514098e8d8fe",
+  "method": "APFS clones, all source/destination bytes hashed, distinct file identities",
+  "file_count": 20964,
+  "logical_bytes": 12413509627,
+  "manifest_sha256": "153a0842148ac710fdd4a7471b4ab8862cddc1508724e84f923540ea2579bdb7",
+  "restored_tree_checks": {
+    "candidate": {
+      "publication": "ca-072b72d738a73f0c9603",
+      "candidate_shards": 86,
+      "lineage_steps": 23,
+      "unique_lineage_shards": 108,
+      "verified_files": 223,
+      "ready_ufs": [
+        "CE",
+        "PA",
+        "SP"
+      ],
+      "required_ufs": 27,
+      "ready_scopes": 73,
+      "required_scopes": 494
+    },
+    "source_handoff_files": 1143
+  },
+  "gate_replay": {
+    "profile": "progressive",
+    "as_of": "2026-11-07",
+    "path": "var/jobs/luna-handoff-preservation-20261108-r1/replay-20261107.json",
+    "reference_sha256": "82ee680b80b89fe9335227315f5c7e13b369c16c6de05bb98cb83d9bd7698c00",
+    "replay_sha256": "d2f38c572b467690e1743777440a257df660dd046c20e73e3017306f7a4dcd4e",
+    "json_equal": true,
+    "bytes_equal": false,
+    "exit_code": 1,
+    "national_passed": false,
+    "counts": "3/27 UFs; 73/494 recortes"
+  },
+  "limits": [
+    "same device",
+    "local selective snapshot",
+    "no cloud upload, DB or runtime restore"
+  ]
+}

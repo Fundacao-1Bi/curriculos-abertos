@@ -1,5 +1,55 @@
 import Link from 'next/link';
-import { listUfs, listPublications } from '@/domain/service';
-import { rows, number, format, date, string, Publication, Notice, url } from '@/components/view';
+import { listUfs } from '@/domain/service';
+import { DELIVERY_STATUS_LABELS } from '@/domain/delivery-status';
+import { format, Publication, Notice, queryFrom, url, type SearchParams } from '@/components/view';
+
 export const dynamic='force-dynamic';
-export default async function Home(){const result=await listUfs();const ufs=rows(result.data);const publications=await listPublications({publication:result.publication});const current=rows(publications.data).find(p=>p.id===result.publication);const ready=ufs.filter(u=>u.ready===true).length;const itemCount=ufs.reduce((sum,u)=>sum+number(u.item_count),0);const sourceCount=ufs.reduce((sum,u)=>sum+number(u.source_count),0);return <><section className="hero"><div><span className="eyebrow">Um atlas aberto da educação brasileira</span><h1>Os currículos.<br/>As conexões.<br/><em>Uma leitura aberta.</em></h1><p className="lead">Explore aprendizagens curriculares, confira os documentos de origem e encontre relações entre as UFs e a BNCC.</p><form className="hero-search" action="/buscar" role="search"><label className="sr-only" htmlFor="home-search">Código, trecho ou tema</label><input id="home-search" name="q" placeholder="Busque um código, trecho ou tema" type="search"/><input type="hidden" name="publication" value={result.publication}/><button type="submit">Explorar <span aria-hidden="true">↗</span></button></form></div><aside className="hero-aside"><span className="big-number">{format(ufs.length)}</span><p>unidades federativas<br/>no catálogo nacional</p><p className="mini-rule">Uma leitura com contexto.<br/>Uma fonte para cada afirmação.<br/>Uma versão para cada consulta.</p></aside></section><div className="stats"><div className="stat"><strong>{format(itemCount)}</strong><span>itens locais estruturados</span></div><div className="stat"><strong>{format(sourceCount)}</strong><span>fontes locais inventariadas</span></div><div className="stat"><strong>{format(ready)} / {format(ufs.length)}</strong><span>UFs com aceite nacional atendido</span></div><div className="stat"><strong>{current?date(current.created_at):'—'}</strong><span>publicação consultada</span></div></div><Publication id={result.publication}/>{ready<27?<div className="section"><Notice title="Cobertura em construção">A publicação reúne o conteúdo efetivamente processado. {ready} de 27 UFs atendem a todos os critérios de completude e reconciliação. Partes pendentes permanecem identificadas; elas não representam ausência de aprendizagem no currículo. <Link href={url('/analises',{publication:result.publication})}>Consultar cobertura e pendências →</Link></Notice></div>:null}<section className="section" aria-labelledby="catalogo"><div className="section-heading"><div><span className="eyebrow">01 / Territórios e referenciais</span><h2 id="catalogo">Escolha por onde começar.</h2></div><p>Selecione uma UF para consultar suas fontes, etapas, componentes e aprendizagens disponíveis.</p></div><div className="uf-grid">{ufs.map(u=><Link className="uf-card" key={string(u.uf)} href={url('/ufs/'+string(u.uf),{publication:result.publication})}><span className="uf">{string(u.uf)}</span><span aria-hidden="true" className="arrow">↗</span><span className="uf-name">{string(u.name)}</span><span className="uf-count">{format(u.item_count)} itens · {format(u.source_count)} fontes</span><span className="uf-status">{u.ready===true?'Cobertura reconciliada':'Consulte as pendências de cobertura'}</span></Link>)}</div></section><section className="path-grid" aria-label="Outras formas de explorar"><article className="path-card"><span className="number">02 / CONEXÕES</span><h3>Leia lado a lado.</h3><p>Compare duas ou três UFs com os mesmos filtros e confira redações, contextos e referências comuns.</p><Link href={url('/comparar',{publication:result.publication})}>Abrir o comparador ↗</Link></article><article className="path-card"><span className="number">03 / EVIDÊNCIAS</span><h3>Volte à fonte.</h3><p>Encontre os documentos, as edições consultadas, os localizadores e as condições conhecidas de reutilização.</p><Link href={url('/fontes',{publication:result.publication})}>Consultar fontes ↗</Link></article><article className="path-card"><span className="number">04 / DADOS ABERTOS</span><h3>Leve a pesquisa adiante.</h3><p>Use os mesmos registros por download, API ou MCP. A leitura pública funciona sem conta e sem modelo pago de IA.</p><Link href={url('/desenvolvedores',{publication:result.publication})}>Integrar os dados ↗</Link></article></section></>}
+
+export default async function Home({searchParams}:{searchParams:SearchParams}) {
+ const {publication}=await queryFrom(searchParams);
+ const result=await listUfs({publication});
+ const linkQuery={publication:result.publication};
+ const ufs=result.data;
+ const available=ufs.filter(uf=>uf.item_count>0).length;
+ const verified=ufs.filter(uf=>uf.integral_ready).length;
+ const records=ufs.reduce((sum,uf)=>sum+uf.item_count,0);
+ const sources=ufs.reduce((sum,uf)=>sum+uf.source_count,0);
+ return <>
+  <section className="hero">
+   <div>
+    <h1>Os currículos<br/><em>das UFs.</em></h1>
+    <p className="lead">Busque aprendizagens nos currículos estaduais e do Distrito Federal. Consulte a redação de cada registro, suas fontes e os vínculos com a BNCC.</p>
+    <form className="hero-search" action="/buscar" role="search">
+     <label className="sr-only" htmlFor="home-search">Código, trecho ou tema</label>
+     <input id="home-search" name="q" placeholder="Busque um código, trecho ou tema" type="search"/>
+     <input type="hidden" name="publication" value={result.publication}/>
+     <button type="submit">Buscar <span aria-hidden="true">↗</span></button>
+    </form>
+    <p><Link href={url('/ensino-medio',linkQuery)}>Consultar o Ensino Médio →</Link></p>
+   </div>
+   <aside className="hero-aside"><span className="big-number">{format(available)}</span><p>de 27 UFs com registros disponíveis para consulta</p></aside>
+  </section>
+  <div className="stats">
+   <div className="stat"><strong>{format(records)}</strong><span>registros estaduais e distritais</span></div>
+   <div className="stat"><strong>{format(sources)}</strong><span>fontes catalogadas nas UFs</span></div>
+  </div>
+  <Publication id={result.publication}/>
+  <section className="section" aria-labelledby="catalogo">
+   <div className="section-heading"><h2 id="catalogo">Consultar por UF</h2><p>Escolha o estado ou o Distrito Federal para ver as aprendizagens e os documentos disponíveis.</p></div>
+   <div className="uf-grid">{ufs.map(uf=>
+    <Link className="uf-card" key={uf.uf} href={url('/ufs/'+uf.uf,linkQuery)}>
+     <span className="uf">{uf.uf}</span><span aria-hidden="true" className="arrow">↗</span>
+     <span className="uf-name">{uf.name}</span><span className="uf-count">{format(uf.item_count)} registros · {format(uf.source_count)} fontes</span>
+     {uf.delivery_status==='blocked'&&<span className="uf-status">{DELIVERY_STATUS_LABELS.blocked}</span>}
+    </Link>)}</div>
+  </section>
+  <section className="section"><Notice title="Cobertura dos documentos">
+   As contagens incluem os registros presentes nesta publicação. Podem faltar componentes, anos ou páginas de origem. A conferência integral dos documentos foi concluída para {verified} de 27 UFs. <Link href={url('/analises',linkQuery)}>Consultar cobertura por recorte →</Link>
+  </Notice></section>
+  <section className="path-grid" aria-label="Outras formas de explorar">
+   <article className="path-card"><h3>Comparar UFs</h3><p>Veja lado a lado as redações, contextos e referências à BNCC.</p><Link href={url('/comparar',linkQuery)}>Abrir o comparador ↗</Link></article>
+   <article className="path-card"><h3>Consultar fontes</h3><p>Encontre os documentos, as edições e as condições de reutilização.</p><Link href={url('/fontes',linkQuery)}>Ver fontes ↗</Link></article>
+   <article className="path-card"><h3>Usar os dados</h3><p>Consulte o catálogo por API, MCP ou download.</p><Link href={url('/desenvolvedores',linkQuery)}>Ver integrações ↗</Link></article>
+  </section>
+ </>;
+}

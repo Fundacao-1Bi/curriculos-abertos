@@ -8,6 +8,7 @@ script re-reads the original PDF to reconfirm every anchor and recounts the
 non-table text regions independently. Extracted records are only bound to those
 units afterwards; a count mismatch aborts without writing a receipt.
 """
+import argparse
 import collections
 import json
 import sys
@@ -175,6 +176,14 @@ def annexes():
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output-dir', default=str(HERE))
+    parser.add_argument('--no-install', action='store_true', help='write immutable receipts without updating active reconciliation')
+    args = parser.parse_args()
+    output_dir = Path(args.output_dir).resolve()
+    if not output_dir.is_relative_to(ROOT.resolve()):
+        parser.error('--output-dir must stay inside the project')
+    output_dir.mkdir(parents=True, exist_ok=True)
     reports = []
     for builder, label in ((act, 'act'), (annexes, 'annexes')):
         ctx, units, census_path = builder()
@@ -185,7 +194,7 @@ def main():
             inventory_method='Primary-document census derived from original native lines before adapter construction; this script reconfirms anchors and recounts non-table regions without reading extracted IDs.',
             inventory_evidence=units[0]['evidence'], limits=LIMITS,
             verification={'primary_census_path': wsr.rel(census_path), 'primary_census_sha256': wsr.sha_path(census_path)})
-        report = wsr.write(ctx, receipt, result, HERE, COMMAND, failures)
+        report = wsr.write(ctx, receipt, result, output_dir, COMMAND, failures, install=not args.no_install)
         reports.append({k: report[k] for k in ('source_id', 'records_checked', 'literal_fragments_checked', 'installed')} | {'literal_failures': len(failures), 'issues': result['issues'][:8], 'own_source_reconciled': result['own_source_reconciled']})
     print(json.dumps(reports, ensure_ascii=False, indent=1))
 

@@ -10,6 +10,7 @@ line counts per page, graphic-only cover), requires the independent second check
 exact adapter data file, binds every current final record to exactly one census
 unit and only then builds/installs the receipt through pipeline/whole_source_receipt.
 """
+import argparse
 import hashlib
 import json
 import sys
@@ -70,6 +71,14 @@ def unit_of_key(key, members):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output-dir', default=str(HERE))
+    parser.add_argument('--no-install', action='store_true', help='write an immutable receipt without updating active reconciliation')
+    args = parser.parse_args()
+    output_dir = Path(args.output_dir).resolve()
+    if not output_dir.is_relative_to(ROOT.resolve()):
+        parser.error('--output-dir must stay inside the project')
+    output_dir.mkdir(parents=True, exist_ok=True)
     ctx = wsr.Context(SID)
     census = json.loads(CENSUS.read_text())
     reconfirm_census(ctx, census)
@@ -113,9 +122,10 @@ def main():
         inventory_evidence=[{'source_id': SID, 'page': 7, 'section': 'Sumário', 'excerpt': 'Sumário'}], limits=LIMITS,
         verification={'primary_census_path': wsr.rel(CENSUS), 'primary_census_sha256': wsr.sha_path(CENSUS),
                       'independent_verification_path': wsr.rel(VERIFY), 'independent_verification_sha256': wsr.sha_path(VERIFY)})
-    report = wsr.write(ctx, receipt, result, HERE, COMMAND, failures,
+    report = wsr.write(ctx, receipt, result, output_dir, COMMAND, failures,
                        extra={'documentary_observations': OBSERVATIONS,
-                              'unit_counts': {n: (u['expected_records'], len(bound[n])) for n, u in census['record_units'].items()}})
+                              'unit_counts': {n: (u['expected_records'], len(bound[n])) for n, u in census['record_units'].items()}},
+                       install=not args.no_install)
     print(json.dumps({k: report[k] for k in ('records_checked', 'literal_fragments_checked', 'installed', 'unit_counts')} |
                      {'literal_failures': len(failures), 'issues': result['issues'][:10], 'own_source_reconciled': result['own_source_reconciled'],
                       'whole_source_reconciled': result['whole_source_reconciled'], 'negatives': [n['mutation'] for n in report['negative_probes']]},

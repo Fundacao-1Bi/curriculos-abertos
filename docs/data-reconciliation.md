@@ -34,9 +34,9 @@ Os IDs esperados e verificados precisam coincidir sem conjunto vazio, hash e rev
 Comandos:
 
 ```sh
-scripts/data-ingest.sh --source fonte-id --job-id revisao-fonte
+var/venv-pipeline/bin/python pipeline/ingest.py ingest --source fonte-id --job-id revisao-fonte
 TESSDATA_PREFIX="$PWD/var/tessdata" var/venv-pipeline/bin/python pipeline/batch.py --workers 4 --skip-ocr
-scripts/data-ingest.sh --cached-only --job-id empacotar-cache
+var/venv-pipeline/bin/python pipeline/ingest.py ingest --cached-only --job-id empacotar-cache
 var/venv-pipeline/bin/python pipeline/release_check.py --json
 ```
 

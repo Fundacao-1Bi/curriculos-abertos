@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { parseAgeMonths, validatePositionAge } from '../domain/age';
-import { UFS, type UF } from '../shared/contracts';
+import { MAX_PAGE, UFS, type UF } from '../shared/contracts';
 const UfSchema=z.enum(Object.keys(UFS) as [UF,...UF[]]);
 
 export const queryShape = {
@@ -11,7 +11,7 @@ export const queryShape = {
   component: z.string().max(200).optional(),
   area: z.string().max(200).optional(),
   year: z.string().regex(/^\d{1,2}(-\d{1,2})?$/).optional().describe('Ano ou intervalo com interseção dos blocos documentados.'),
-  age_group: z.string().max(120).optional().describe('Grupo macro ou rótulo etário documental específico, com normalização de acentos para busca.'),
+  age_group: z.string().max(120).optional().describe('Grupo macro ou rótulo etário documental específico, com normalização de acentos para busca. include_unknown_positions=true também inclui posições sem ambos os valores.'),
   age_months: z.string().regex(/^\d{1,4}(-\d{1,4})?$/).refine(value=>{try{parseAgeMonths(value);return true;}catch{return false;}},'Use inteiro ou faixa inclusiva de 0 a 1800 meses, em ordem crescente.').optional().describe('Interseção inclusiva com limites etários documentados, por exemplo 0-6. Não infere idade por código ou rótulo; posições sem limites são desconhecidas e só entram com include_unknown_positions=true.'),
   kind: z.string().max(100).optional(),
   curriculum: z.string().max(200).optional(),
@@ -28,7 +28,7 @@ export const queryShape = {
   national_id: z.string().max(500).optional(),
   source_id: z.string().max(300).optional(),
   period: z.string().max(200).optional(),
-  page: z.number().int().min(1).max(100000).optional().describe('Página das listas paginadas de aprendizagens, relações, panorama, comparação e matriz.'),
+  page: z.number().int().min(1).max(MAX_PAGE).optional().describe('Página das listas paginadas de aprendizagens, relações, panorama, comparação e matriz.'),
   limit: z.number().int().min(1).max(100).optional().describe('Tamanho da página nas listas paginadas; catálogos completos não são cortados.'),
 };
 export const QuerySchema = z.object(queryShape).strict();
@@ -43,7 +43,7 @@ export const ExportSchema = QuerySchema.extend({format:z.enum(['json','csv']).de
  if(new Set(ufs).size!==ufs.length)ctx.addIssue({code:'custom',path:['ufs'],message:'Escolha UFs distintas.'});
 });
 export const ContributionSchema = z.object({kind:z.enum(['error','source','relation']).default('error'),record_url:z.string().max(1000).refine(v=>v.startsWith('/')&&!v.startsWith('//')||/^https?:\/\//i.test(v),'Use uma URL http(s) ou caminho relativo /').optional(),record_id:IdSchema.optional(),description:z.string().trim().min(10).max(5000),evidence_url:z.string().url().max(2000).refine(v=>/^https?:\/\//i.test(v),'Use uma URL http(s)').optional(),honeypot:z.string().max(100).optional()}).strict();
-export const ResultSchema = z.object({publication:z.string(),data:z.unknown(),total:z.number().nonnegative().optional(),page:z.number().int().positive().optional(),limit:z.number().int().positive().optional(),next:z.string().nullable().optional()}).passthrough();
+export const ResultSchema = z.object({publication:z.string(),data:z.unknown(),total:z.number().nonnegative().optional(),page:z.number().int().positive().optional(),limit:z.number().int().positive().optional(),next:z.string().nullable().optional(),pagination_limit:z.object({reason:z.literal('maximum_page_reached'),max_page:z.number().int().positive(),returned_through:z.number().int().nonnegative(),total:z.number().int().nonnegative(),message:z.string()}).optional().describe('Indica explicitamente que existem resultados além do teto de páginas; refine o filtro ou aumente o tamanho da página.')}).passthrough();
 export const ErrorSchema = z.object({error:z.object({code:z.string(),message:z.string(),request_id:z.string(),details:z.unknown().optional()})});
 export function parseQuery(params:URLSearchParams) {
  const raw:Record<string,unknown>={};

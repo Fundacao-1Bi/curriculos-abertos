@@ -1,6 +1,6 @@
-import { createReadStream, createWriteStream } from 'node:fs';
-import { createHash } from 'node:crypto';
-import { link, lstat, mkdir, mkdtemp, realpath, rename, rm, writeFile, readFile } from 'node:fs/promises';
+import { constants, createReadStream, createWriteStream } from 'node:fs';
+import { createHash, randomUUID } from 'node:crypto';
+import { copyFile, link, lstat, mkdir, mkdtemp, realpath, rename, rm, writeFile, readFile } from 'node:fs/promises';
 import { basename, dirname, relative, resolve, sep } from 'node:path';
 import { Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -10,18 +10,42 @@ import { validateShardedManifest, type ShardPart, type ShardedManifest } from '.
 
 type Kind = ShardPart['kind'];
 export type ShardedArtifactHeader = Omit<ShardedManifest, 'format'|'item_count'|'relation_count'|'parts'|'content_identity'> & Record<string, unknown>;
-export interface ShardedArtifactOptions { directory:string; root?:string; }
+/** A caller which owns a QA lease can register each exact path before allocation.
+ * Managed staging is retained even after failure; cleanup is a separate decision.
+ */
+export interface ShardedArtifactLifecycle {
+ beforeCreate(path:string,kind:'file'|'directory'):Promise<void>|void;
+ /** Called only after the new directory exists or the file is complete/closed. */
+ afterCreate(path:string,kind:'file'|'directory'):Promise<void>|void;
+}
+/** A managed rewrite records both the preimage and each replacement transition.
+ * The callbacks must persist before returning; a missing completion is retained
+ * for adjudication. A manifest and its checksum cannot be replaced atomically as
+ * a pair, so callers must not expose or import the candidate until both finish.
+ */
+export interface ShardedManifestRewriteLifecycle extends ShardedArtifactLifecycle {
+ beforeReplace(path:string,previousSha256:string,nextSha256:string):Promise<void>|void;
+ afterReplace(path:string,previousSha256:string,nextSha256:string):Promise<void>|void;
+ afterMove(from:string,to:string):Promise<void>|void;
+}
+export interface ShardedArtifactOptions { directory:string; root?:string; lifecycle?:ShardedArtifactLifecycle; logicalBundlePaths?:boolean; }
 export interface ShardedArtifactResult { manifest:ShardedManifest; filename:string; sha256:string; bytes:number; root:string; }
 const MAX_RECORD = 8*1024*1024, MAX_PART = 20*1024*1024, MAX_RECORDS = 5000, MAX_METADATA = 64*1024*1024;
 const digest = (value:Buffer|string) => createHash('sha256').update(value).digest('hex');
 const inside = (path:string, root:string) => path.startsWith(root+sep);
 
-async function mkdirUnder(base:string,path:string){
+async function mkdirUnder(base:string,path:string,lifecycle?:ShardedArtifactLifecycle){
  let current=base;
  for(const component of relative(base,path).split(sep).filter(Boolean)){
   if(component==='..')throw Error('Diretório fora da raiz permitida.');
   current=resolve(current,component);
-  try{await mkdir(current);}catch(error){if((error as NodeJS.ErrnoException).code!=='EEXIST')throw error;}
+  if(lifecycle){
+   try{const existing=await lstat(current);if(!existing.isDirectory()||existing.isSymbolicLink())throw Error('Destino de artefato deve ser diretório real.');continue;}
+   catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;}
+   await lifecycle.beforeCreate(current,'directory');
+   await mkdir(current);
+   await lifecycle.afterCreate(current,'directory');
+  }else try{await mkdir(current);}catch(error){if((error as NodeJS.ErrnoException).code!=='EEXIST')throw error;}
   const info=await lstat(current);if(!info.isDirectory()||info.isSymbolicLink())throw Error('Destino de artefato deve ser diretório real.');
  }
 }
@@ -85,7 +109,7 @@ class PartWriter {
  records=0;decodedBytes=0;compressedBytes=0;
  private failure:unknown;
  private readonly completion:Promise<void>;
- constructor(readonly kind:Kind,readonly name:string,readonly stage:string,readonly directory:string){
+ constructor(readonly kind:Kind,readonly name:string,readonly stage:string,readonly directory:string,readonly root:string,readonly logicalBundlePaths:boolean){
   const meter=new Transform({transform:(chunk:Buffer,_encoding,callback)=>{this.compressedBytes+=chunk.length;this.compressedHash.update(chunk);callback(null,chunk);}});
   // Attach rejection handling immediately, including errors before finish().
   this.completion=pipeline(this.gzip,meter,createWriteStream(resolve(stage,name),{flags:'wx',mode:0o600})).catch(error=>{this.failure=error;});
@@ -97,7 +121,8 @@ class PartWriter {
  }
  async finish():Promise<ShardPart>{
   this.gzip.end();await this.completion;if(this.failure)throw this.failure;
-  return{kind:this.kind,path:relative(process.cwd(),resolve(this.directory,this.name)).split(sep).join('/'),sha256:this.compressedHash.digest('hex'),bytes:this.compressedBytes,decoded_sha256:this.decodedHash.digest('hex'),decoded_bytes:this.decodedBytes,records:this.records};
+  const physical=resolve(this.directory,this.name),path=this.logicalBundlePaths?'data/bundles/'+relative(this.root,physical).split(sep).join('/'):relative(process.cwd(),physical).split(sep).join('/');
+  return{kind:this.kind,path,sha256:this.compressedHash.digest('hex'),bytes:this.compressedBytes,decoded_sha256:this.decodedHash.digest('hex'),decoded_bytes:this.decodedBytes,records:this.records};
  }
  async abort(){this.gzip.destroy();await this.completion;}
 }
@@ -111,15 +136,18 @@ export async function writeShardedArtifact(
  for(const key of ['items','relations','users','contributions','admin','sessions','passwords'])if(Object.hasOwn(header,key))throw Error('Coleções embutidas ou dados administrativos não pertencem ao manifesto público.');
  const workspace=await realpath(process.cwd());const requestedRoot=resolve(options.root??'data/bundles');
  if(!inside(requestedRoot,workspace))throw Error('Raiz do artefato deve estar no workspace.');
- await mkdirUnder(workspace,requestedRoot);const root=await realpath(requestedRoot);
+ await mkdirUnder(workspace,requestedRoot,options.lifecycle);const root=await realpath(requestedRoot);
  if(!inside(root,workspace))throw Error('Raiz física do artefato fora do workspace.');
  const requestedDirectory=resolve(options.directory);
  if(!inside(requestedDirectory,root))throw Error('Diretório de artefato fora da raiz permitida.');
- await mkdirUnder(root,dirname(requestedDirectory));const parent=await realpath(dirname(requestedDirectory));
+ await mkdirUnder(root,dirname(requestedDirectory),options.lifecycle);const parent=await realpath(dirname(requestedDirectory));
  if(parent!==root&&!inside(parent,root))throw Error('Diretório físico de artefato fora da raiz permitida.');
  const directory=resolve(parent,basename(requestedDirectory));
  try{const info=await lstat(directory);if(!info.isDirectory()||info.isSymbolicLink())throw Error('Destino de artefato deve ser diretório real.');}catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw error;}
- const stage=await mkdtemp(resolve(root,'.sharded-writer-'));let active:PartWriter|undefined;
+ let stage:string;
+ if(options.lifecycle){stage=resolve(root,'.sharded-writer-'+randomUUID());await options.lifecycle.beforeCreate(stage,'directory');await mkdir(stage,{mode:0o700});await options.lifecycle.afterCreate(stage,'directory');}
+ else stage=await mkdtemp(resolve(root,'.sharded-writer-'));
+ let active:PartWriter|undefined;
  try{
   // Bound and validate header before consuming a potentially expensive generator.
   canonical(header,MAX_METADATA);
@@ -130,46 +158,84 @@ export async function writeShardedArtifact(
    let sequence=0;
    for await(const record of records[kind]){
     const line=canonical(record,MAX_RECORD);
-    if(active&&(active.records>=MAX_RECORDS||active.decodedBytes+line.length>MAX_PART)){parts.push(await active.finish());active=undefined;if(parts.length>=10000)throw Error('Manifesto excede limite documentado de partes.');}
-    if(!active)active=new PartWriter(kind,`${kind}-${String(++sequence).padStart(5,'0')}.jsonl.gz`,stage,directory);
+    if(active&&(active.records>=MAX_RECORDS||active.decodedBytes+line.length>MAX_PART)){const finished=await active.finish();parts.push(finished);await options.lifecycle?.afterCreate(resolve(stage,active.name),'file');active=undefined;if(parts.length>=10000)throw Error('Manifesto excede limite documentado de partes.');}
+    if(!active){const name=`${kind}-${String(++sequence).padStart(5,'0')}.jsonl.gz`;await options.lifecycle?.beforeCreate(resolve(stage,name),'file');active=new PartWriter(kind,name,stage,directory,root,options.logicalBundlePaths===true);}
     await active.add(line);identities[kind].update(line);counts[kind]++;
     if(counts[kind]>(kind==='items'?1_000_000:5_000_000))throw Error('Coleção excede limite de registros documentado.');
    }
-   if(active){parts.push(await active.finish());active=undefined;}
+   if(active){const finished=await active.finish();parts.push(finished);await options.lifecycle?.afterCreate(resolve(stage,active.name),'file');active=undefined;}
   }
   const manifest={...header,format:'curriculos-abertos/sharded-v1',source_count:(header.sources as unknown[]).length,item_count:counts.items,relation_count:counts.relations,parts,content_identity:{items_jsonl_sha256:identities.items.digest('hex'),relations_jsonl_sha256:identities.relations.digest('hex')}};
   validateShardedManifest(manifest);
   const manifestBytes=canonical(manifest,MAX_METADATA),sha256=digest(manifestBytes),name='snapshot.manifest.json';
   const files=parts.map(part=>({name:basename(part.path),bytes:part.bytes,sha256:part.sha256}));
   // Every part and the manifest carry independently verifiable sidecars.
-  for(const file of files){const bytes=Buffer.from(file.sha256+'  '+file.name+'\n');await writeFile(resolve(stage,file.name+'.sha256'),bytes,{flag:'wx',mode:0o600});}
-  await writeFile(resolve(stage,name),manifestBytes,{flag:'wx',mode:0o600});
-  const sidecar=Buffer.from(sha256+'  '+name+'\n');await writeFile(resolve(stage,name+'.sha256'),sidecar,{flag:'wx',mode:0o600});
+  for(const file of files){const path=resolve(stage,file.name+'.sha256'),bytes=Buffer.from(file.sha256+'  '+file.name+'\n');await options.lifecycle?.beforeCreate(path,'file');await writeFile(path,bytes,{flag:'wx',mode:0o600});await options.lifecycle?.afterCreate(path,'file');}
+  await options.lifecycle?.beforeCreate(resolve(stage,name),'file');await writeFile(resolve(stage,name),manifestBytes,{flag:'wx',mode:0o600});await options.lifecycle?.afterCreate(resolve(stage,name),'file');
+  const sidecar=Buffer.from(sha256+'  '+name+'\n');await options.lifecycle?.beforeCreate(resolve(stage,name+'.sha256'),'file');await writeFile(resolve(stage,name+'.sha256'),sidecar,{flag:'wx',mode:0o600});await options.lifecycle?.afterCreate(resolve(stage,name+'.sha256'),'file');
   const artifacts=[...files,...files.map(file=>{const bytes=Buffer.from(file.sha256+'  '+file.name+'\n');return{name:file.name+'.sha256',bytes:bytes.length,sha256:digest(bytes)};}),{name:name+'.sha256',bytes:sidecar.length,sha256:digest(sidecar)},{name,bytes:manifestBytes.length,sha256}];
-  await mkdirUnder(root,directory);
+  await mkdirUnder(root,directory,options.lifecycle);
   // Preflight every collision before publishing anything; manifest is linked last.
   for(const artifact of [...artifacts].reverse())await sameFile(resolve(directory,artifact.name),artifact.bytes,artifact.sha256);
   for(const artifact of artifacts){
    const destination=resolve(directory,artifact.name);
-   try{await link(resolve(stage,artifact.name),destination);}catch(error){if((error as NodeJS.ErrnoException).code!=='EEXIST')throw error;await sameFile(destination,artifact.bytes,artifact.sha256);}
+   await options.lifecycle?.beforeCreate(destination,'file');
+   try{
+    if(options.lifecycle)await copyFile(resolve(stage,artifact.name),destination,constants.COPYFILE_EXCL);
+    else await link(resolve(stage,artifact.name),destination);
+   }catch(error){if((error as NodeJS.ErrnoException).code!=='EEXIST'||options.lifecycle)throw error;await sameFile(destination,artifact.bytes,artifact.sha256);}
+   if(options.lifecycle&&!await sameFile(destination,artifact.bytes,artifact.sha256))throw Error('Arquivo copiado não existe.');
+   await options.lifecycle?.afterCreate(destination,'file');
   }
   return{manifest:manifest as ShardedManifest,filename:resolve(directory,name),sha256,bytes:manifestBytes.length,root};
- }finally{if(active)await active.abort();await rm(stage,{recursive:true,force:true});}
+ }finally{if(active)await active.abort();if(!options.lifecycle)await rm(stage,{recursive:true,force:true});}
 }
 
 /** Rewrite metadata on a private, freshly written candidate without touching its immutable data shards. */
-export async function rewritePrivateShardedManifest(result:ShardedArtifactResult,manifest:ShardedManifest):Promise<ShardedArtifactResult>{
+export async function rewritePrivateShardedManifest(result:ShardedArtifactResult,manifest:ShardedManifest,lifecycle?:ShardedManifestRewriteLifecycle):Promise<ShardedArtifactResult>{
  validateShardedManifest(manifest);
  const current=await readFile(result.filename);
  if(digest(current)!==result.sha256)throw Error('Manifesto privado mudou antes da revalidação.');
- const oldSidecar=await readFile(result.filename+'.sha256','utf8');
+ const oldSidecarBytes=await readFile(result.filename+'.sha256');
+ const oldSidecar=new TextDecoder('utf-8',{fatal:true}).decode(oldSidecarBytes);
  if(oldSidecar.split(/\s+/)[0]!==result.sha256)throw Error('Checksum do manifesto privado diverge antes da revalidação.');
  const bytes=canonical(manifest,MAX_METADATA),sha256=digest(bytes),name=basename(result.filename),sidecar=Buffer.from(sha256+'  '+name+'\n');
- const stage=await mkdtemp(resolve(dirname(result.filename),'.manifest-rewrite-'));
+ let stage:string;
+ if(lifecycle){
+  for(const name of ['beforeCreate','afterCreate','beforeReplace','afterReplace','afterMove'] as const)if(typeof lifecycle[name]!=='function')throw Error('Lifecycle de reescrita incompleto.');
+  stage=resolve(dirname(result.filename),'.manifest-rewrite-'+randomUUID());
+  await lifecycle.beforeCreate(stage,'directory');await mkdir(stage,{mode:0o700});await lifecycle.afterCreate(stage,'directory');
+ }else stage=await mkdtemp(resolve(dirname(result.filename),'.manifest-rewrite-'));
  try{
   const stagedManifest=resolve(stage,name),stagedSidecar=resolve(stage,name+'.sha256');
-  await writeFile(stagedManifest,bytes,{flag:'wx',mode:0o600});await writeFile(stagedSidecar,sidecar,{flag:'wx',mode:0o600});
-  await rename(stagedSidecar,result.filename+'.sha256');await rename(stagedManifest,result.filename);
- }finally{await rm(stage,{recursive:true,force:true});}
+  if(lifecycle){
+   const replacements=[
+    {destination:result.filename+'.sha256',previous:oldSidecarBytes,next:sidecar,staged:stagedSidecar},
+    {destination:result.filename,previous:current,next:bytes,staged:stagedManifest},
+   ];
+   for(const [index,row] of replacements.entries()){
+    const backup=resolve(stage,`preimage-${index}`);
+    await lifecycle.beforeCreate(backup,'file');await writeFile(backup,row.previous,{flag:'wx',mode:0o600});await lifecycle.afterCreate(backup,'file');
+    await lifecycle.beforeCreate(row.staged,'file');await writeFile(row.staged,row.next,{flag:'wx',mode:0o600});await lifecycle.afterCreate(row.staged,'file');
+   }
+   // Declare both transitions before changing either file. Retained preimages
+   // and staged bytes permit reconciliation if interrupted between renames.
+   for(const row of replacements)await lifecycle.beforeReplace(row.destination,digest(row.previous),digest(row.next));
+   for(const row of replacements){
+    if(!await sameFile(row.destination,row.previous.length,digest(row.previous)))throw Error('Pré-imagem privada desapareceu antes da reescrita.');
+    const temporary=resolve(dirname(result.filename),'.manifest-replace-'+randomUUID());
+    await lifecycle.beforeCreate(temporary,'file');await copyFile(row.staged,temporary,constants.COPYFILE_EXCL);await lifecycle.afterCreate(temporary,'file');
+    if(!await sameFile(temporary,row.next.length,digest(row.next)))throw Error('Cópia temporária da reescrita diverge.');
+    // This second check narrows the race across the copy; the QA lease assumes
+    // cooperative writers and cannot prevent a same-UID replacement after it.
+    if(!await sameFile(row.destination,row.previous.length,digest(row.previous)))throw Error('Pré-imagem privada mudou durante a cópia.');
+    await rename(temporary,row.destination);await lifecycle.afterMove(temporary,row.destination);
+    await lifecycle.afterReplace(row.destination,digest(row.previous),digest(row.next));
+   }
+  }else{
+   await writeFile(stagedManifest,bytes,{flag:'wx',mode:0o600});await writeFile(stagedSidecar,sidecar,{flag:'wx',mode:0o600});
+   await rename(stagedSidecar,result.filename+'.sha256');await rename(stagedManifest,result.filename);
+  }
+ }finally{if(!lifecycle)await rm(stage,{recursive:true,force:true});}
  return{...result,manifest,sha256,bytes:bytes.length};
 }

@@ -121,6 +121,42 @@ class WatchdogTests(unittest.TestCase):
         self.assertEqual(calls, ['a' * 64])
         self.assertIsNone(self.event()['child_pid'])
 
+    def test_database_container_probe_uses_read_only_filesystem_measurement(self):
+        output = ('Filesystem 1024-blocks Used Available Capacity Mounted on\n'
+                  '/dev/vda1 1048576 262144 786432 25% /var/lib/postgresql/data\n')
+        with patch.object(WD.subprocess, 'run', return_value=subprocess.CompletedProcess(
+                ['docker'], 0, output, '')) as run:
+            self.assertEqual(WD.docker_free('db-container-id', 'db'), 786432 * 1024)
+        self.assertEqual(run.call_args.args[0], [
+            'docker', 'exec', 'db-container-id', 'df', '-Pk', '/var/lib/postgresql/data'])
+        self.assertEqual(run.call_args.kwargs['timeout'], 5)
+
+    def test_docker_probe_timeout_is_recorded_as_a_capacity_probe_failure(self):
+        self.control.update(docker_probe_container='a' * 64, baseline_docker_bytes=10 * 1024 * 1024)
+        def timed_out(_identifier):
+            raise subprocess.TimeoutExpired(['docker', 'exec'], 5)
+        code = self.run_supervisor(self.synthetic('raise SystemExit(0)'), measure_docker=timed_out)
+        self.assertEqual(code, 124)
+        self.assertIsNone(self.event()['child_pid'])
+        self.assertEqual(self.event()['reason'], 'Docker capacity probe failed')
+
+    def test_docker_probe_wait_allows_host_guard_to_run_without_waiting_for_docker(self):
+        self.control.update(docker_probe_container='a' * 64, baseline_docker_bytes=10 * 1024 * 1024)
+        docker_calls, host_calls = [], []
+        def measurement(_identifier):
+            docker_calls.append(True)
+            if len(docker_calls) > 1:
+                time.sleep(1.5)
+            return 10 * 1024 * 1024
+        def free():
+            host_calls.append(True)
+            return 10 * 1024 * 1024
+        code = self.run_supervisor(self.synthetic('import time', 'time.sleep(1.8)'),
+                                   host_free=free, measure_docker=measurement)
+        self.assertEqual(code, 0)
+        self.assertGreaterEqual(len(host_calls), 3)
+        self.assertEqual(self.event()['reason'], 'command_completed')
+
     def test_periodic_docker_probe_stops_growth_even_while_command_blocks(self):
         self.control.update(docker_probe_container='a' * 64, baseline_docker_bytes=10 * 1024 * 1024)
         calls = []

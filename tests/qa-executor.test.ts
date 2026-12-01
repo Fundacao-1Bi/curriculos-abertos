@@ -1,16 +1,51 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {spawn,type ChildProcess} from 'node:child_process';
-import {statfsSync} from 'node:fs';
+import {statfsSync,readFileSync,writeFileSync,symlinkSync} from 'node:fs';
+import fs from 'node:fs';
+import {syncBuiltinESMExports} from 'node:module';
 import {mkdtemp,mkdir,writeFile,readFile,rm,readdir,symlink,access,realpath} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,resolve,basename,dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {QaExecutor,assertQaChildContext,processIdentity,type DockerContainer} from '../scripts/qa-executor';
+import {assertQaComposeRunArguments,verifyRetainedReceiptOverlayMount} from '../scripts/qa-production';
 
 const fixture=fileURLToPath(new URL('./fixtures/qa-executor-process.ts',import.meta.url));
 const GiB=1024**3;
 const runOptions={kind:'unit',purpose:'Small isolated executor contract test',requiresDocker:false};
+
+test('admission refuses a passed ledger with an unclosed own disposable resource',()=>temporary(async root=>{
+ const qa=executor(root);
+ await qa.run(runOptions,async()=>{});
+ const saved=(await records(root))[0];
+ const modified={...saved.value,resources:[{kind:'file',id:'unclosed',owned:true,disposition:'disposable',status:'created'}]};
+ await writeFile(saved.path,JSON.stringify(modified));
+ let invoked=false;
+ await assert.rejects(()=>qa.run(runOptions,async()=>{invoked=true;}),/Unreconciled QA runs/);
+ assert.equal(invoked,false);
+ assert.deepEqual(JSON.parse(await readFile(saved.path,'utf8')),modified,'admission must preserve the inconsistent ledger');
+}));
+
+test('admission fails closed on malformed resources or remaining children in a passed ledger',()=>temporary(async root=>{
+ const qa=executor(root);await qa.run(runOptions,async()=>{});
+ const saved=(await records(root))[0];
+ const good={kind:'file',id:'example',owned:true,disposition:'disposable',status:'cleaned'};
+ const cases=[
+  {resources:[{...good,owned:'true'}],children:[]},
+  {resources:[{...good,disposition:'invalid'}],children:[]},
+  {resources:[{...good,status:'invalid'}],children:[]},
+  {resources:[{...good,id:''}],children:[]},
+  {resources:[null],children:[]},
+  {resources:[good],children:[{pid:123,start:'stale',host:'host'}]},
+  {resources:[good],children:[null]},
+ ];
+ for(const value of cases){
+  const modified={...saved.value,...value};await writeFile(saved.path,JSON.stringify(modified));
+  await assert.rejects(()=>qa.run(runOptions,async()=>{}),/Unreconciled QA runs/);
+  assert.deepEqual(JSON.parse(await readFile(saved.path,'utf8')),modified);
+ }
+}));
 
 function executor(root:string,extra:Record<string,unknown>={}){
  return new QaExecutor({root,probes:{
@@ -108,6 +143,44 @@ test('existing project and publication limits block another national allocation'
   await qa.assertPublicationLimit(query,1);count=3;
   await assert.rejects(()=>qa.assertPublicationLimit(query,1),/publication limit|consolidate/i);
  });}finally{await rm(fresh,{recursive:true,force:true});}
+}));
+
+test('Compose protects its one-off name flag without misreading CLI arguments after the service',()=>{
+ assert.doesNotThrow(()=>assertQaComposeRunArguments(['run','--rm','--no-deps','-T','app','npx','tsx','scripts/admin-create.ts','--name','Automated administrator']));
+ assert.throws(()=>assertQaComposeRunArguments(['run','--rm','--name','foreign-container','app','npx','tsx','scripts/admin-create.ts']),/assigned by the executor/i);
+});
+
+test('a retained runtime reports an absent SP overlay honestly and rejects writable or substituted mounts',()=>{
+ const expected=resolve('var/jobs/qa-sp-overlay/reconciliation');
+ assert.deepEqual(verifyRetainedReceiptOverlayMount(undefined,expected),{present:false,source:null,read_only:null});
+ assert.deepEqual(verifyRetainedReceiptOverlayMount({Destination:'/app/var/candidate-reconciliation',Source:expected,RW:false},expected),{present:true,source:expected,read_only:true});
+ assert.throws(()=>verifyRetainedReceiptOverlayMount({Destination:'/app/var/candidate-reconciliation',Source:resolve('var/jobs/other/reconciliation'),RW:false},expected),/source changed/i);
+ assert.throws(()=>verifyRetainedReceiptOverlayMount({Destination:'/app/var/candidate-reconciliation',Source:expected,RW:true},expected),/read-only/i);
+});
+
+test('ACE-01 can retain one classified integration QA while admitting one clean project',()=>temporary(async root=>{
+ const baseline='curriculos-abertos-clean-existing',fresh='curriculos-abertos-clean-ace01';
+ let projects=[{name:baseline,containers:['preexisting-app','preexisting-db']}];
+ const qaExecutor=executor(root,{snapshot:()=>({host_free_bytes:100*GiB,docker_free_bytes:100*GiB,projects})});
+ await qaExecutor.run({kind:'sp-acceptance',purpose:'Explicit ACE-01 isolated clean installation',requiresDocker:true,acceptanceScope:'ACE-01/SP',retainExistingProjects:[baseline]},async qa=>{
+  assert.deepEqual(qa.record.resources.filter(resource=>!resource.owned).map(resource=>resource.id).sort(),[baseline,'preexisting-app','preexisting-db'].sort());
+  qa.reserve({required_free_bytes:GiB,reserve_bytes:GiB/4});
+  qa.registerResource({kind:'compose-project',id:fresh,project:fresh,owned:true,disposition:'retain'});
+  projects=[...projects,{name:fresh,containers:['ace01-app','ace01-db']}];
+  qa.markResource(fresh,'created');
+  qa.checkpoint();
+ });
+ assert.deepEqual(qaExecutor.list().map(row=>row.status),['passed']);
+}));
+
+test('ACE-01 retained-project allowance rejects an unclassified QA project',()=>temporary(async root=>{
+ const baseline='curriculos-abertos-clean-existing';let projects=[{name:baseline}];
+ const qaExecutor=executor(root,{snapshot:()=>({host_free_bytes:100*GiB,docker_free_bytes:100*GiB,projects})});
+ await assert.rejects(()=>qaExecutor.run({kind:'sp-acceptance',purpose:'Explicit ACE-01 isolated clean installation',requiresDocker:true,acceptanceScope:'ACE-01/SP',retainExistingProjects:[baseline]},async qa=>{
+  qa.reserve({required_free_bytes:GiB,reserve_bytes:GiB/4});
+  projects=[...projects,{name:'curriculos-abertos-clean-unclassified'}];
+  qa.checkpoint();
+ }),/unclassified QA project/i);
 }));
 
 test('retained test containers or volumes block another test allocation before creating resources',()=>temporary(async root=>{
@@ -297,6 +370,154 @@ test('SIGKILL leaves evidence and cannot silently steal lock; explicit retain re
  executor(root).reconcile({runId,decision:'retain',reason:'Owned fixture process is confirmed dead; preserve all evidence'});
  assert.equal(await readFile(acquired.path,'utf8'),marker);
  const successor=child(root,'once');assert.equal(await successor.exited,0,successor.output().stderr);
+}));
+
+test('retention reconciliation records mounted paths without treating them as cleanup targets',()=>temporary(async root=>{
+ const owner=child(root,'exit-code');const acquired=await owner.acquired;assert.notEqual(await owner.exited,0);
+ const snapshot=[{resource_id:acquired.path,path:acquired.path,open_paths:[],filesystem_mounts:[],bind_mounts:[{container_id:'retained-container',source:acquired.path,destination:'/app/data'}],volume_references:[]}];
+ const qa=executor(root,{resourceUsage:()=>snapshot,cleanupGuards:()=>{throw new Error('Retained resources may remain mounted');}});
+ qa.reconcile({runId:basename(dirname((await records(root))[0].path)),decision:'retain',reason:'Preserve failed fixture and record its current mounted use before reuse.'});
+ const record=(await records(root))[0].value,retention=record.retention as {resource_use_snapshot:unknown};
+ assert.deepEqual(retention.resource_use_snapshot,snapshot);assert.equal(await readFile(acquired.path,'utf8'),'retained process fixture\n');
+ await assert.rejects(()=>access(join(root,'var','qa-executor.lock.json')));
+}));
+
+test('reconciliation refuses a ledger belonging to another run and preserves it',async()=>{
+ // Keep this small owned fixture for review rather than deleting an unverified
+ // tree; it does not use the workspace's QA state or any real service.
+ const root=await realpath(await mkdtemp(join(tmpdir(),'qa-reconcile-identity-')));
+ const runId='qa-unit-11111111-1111-4111-8111-111111111111';
+ const otherId='qa-unit-22222222-2222-4222-8222-222222222222';
+ const directory=join(root,'var','jobs',runId);await mkdir(directory,{recursive:true});
+ await writeFile(join(root,'fixture-retention.json'),JSON.stringify({owner:'qa-executor identity test',purpose:'Review cross-run ledger rejection',resources:[directory],status:'retained',review:'Before any disposal'})+'\n',{mode:0o600});
+ const identity=processIdentity(process.pid);assert.ok(identity);
+ const ledger={schema:'curriculos/qa-run-v1',id:otherId,root,kind:'unit',status:'failed',process:{pid:99999999,start:'not-live',host:identity.host},children:[],resources:[],inputs:{},reports:[]};
+ const path=join(directory,'retention.json'),before=JSON.stringify(ledger)+'\n';await writeFile(path,before,{mode:0o600});
+ assert.throws(()=>executor(root).reconcile({runId,decision:'retain',reason:'Retain failed run for identity review'}),/ledger identity differs/i);
+ assert.equal(await readFile(path,'utf8'),before);
+ await assert.rejects(()=>access(join(directory,'reconciliation.lock.json')));
+});
+
+test('interrupted lease cannot rewrite a mismatched ledger or lock',async()=>{
+ const root=await realpath(await mkdtemp(join(tmpdir(),'qa-interrupted-identity-')));
+ const id='qa-unit-33333333-3333-4333-8333-333333333333',directory=join(root,'var','jobs',id);
+ await mkdir(directory,{recursive:true});
+ await writeFile(join(root,'fixture-retention.json'),JSON.stringify({owner:'qa-executor identity test',purpose:'Review interrupted lease binding',resources:[directory],status:'retained',review:'Before any disposal'})+'\n',{mode:0o600});
+ const self=processIdentity(process.pid);assert.ok(self);const owner={...self,start:'historical owner not running'};
+ const lockPath=join(root,'var','qa-executor.lock.json'),ledgerPath=join(directory,'retention.json');
+ const lease={schema:'curriculos/qa-lock-v1',run_id:id,root,process:owner,token_sha256:'a'.repeat(64)};
+ const original={schema:'curriculos/qa-run-v1',id,root,kind:'unit',status:'running',process:owner,token_sha256:lease.token_sha256,children:[],resources:[],inputs:{},reports:[]};
+ const changed=[{id:'qa-unit-44444444-4444-4444-8444-444444444444'},{root:join(root,'other')},{token_sha256:'b'.repeat(64)},{process:{...owner,start:'another historical owner'}}];
+ for(const mutation of changed){
+  const lockBytes=JSON.stringify(lease)+'\n',ledgerBytes=JSON.stringify({...original,...mutation})+'\n';
+  await writeFile(lockPath,lockBytes,{mode:0o600});await writeFile(ledgerPath,ledgerBytes,{mode:0o600});
+  await assert.rejects(()=>executor(root).run(runOptions,async()=>{}),/identity|token|owner|equal/i);
+  assert.equal(await readFile(lockPath,'utf8'),lockBytes);assert.equal(await readFile(ledgerPath,'utf8'),ledgerBytes);
+  assert.deepEqual((await readdir(directory)).sort(),['retention.json']);
+ }
+ await writeFile(ledgerPath,JSON.stringify(original)+'\n',{mode:0o600});
+ await assert.rejects(()=>executor(root).run(runOptions,async()=>{}),/QA lock held/);
+ assert.equal(JSON.parse(await readFile(ledgerPath,'utf8')).status,'interrupted');
+ assert.equal(await readFile(lockPath,'utf8'),JSON.stringify(lease)+'\n');
+});
+
+test('reconciliation refuses to overwrite ledger changes made during usage inspection',()=>temporary(async root=>{
+ const owner=child(root,'exit-code');await owner.acquired;assert.notEqual(await owner.exited,0);
+ const target=(await records(root))[0],runId=basename(dirname(target.path));
+ let changed='';
+ const qa=executor(root,{resourceUsage:()=>{
+  const record=JSON.parse(readFileSync(target.path,'utf8'));
+  record.error='independent new diagnostic';changed=JSON.stringify(record)+'\n';
+  writeFileSync(target.path,changed,{mode:0o600});return [];
+ }});
+ assert.throws(()=>qa.reconcile({runId,decision:'retain',reason:'Retain failure evidence after explicit review'}),/ledger changed during reconciliation/i);
+ assert.equal(await readFile(target.path,'utf8'),changed);
+ const after=JSON.parse(changed);assert.notEqual(after.status,'retained');
+ await assert.rejects(()=>access(join(dirname(target.path),'reconciliation.lock.json')));
+}));
+
+test('receipt write failure after retained ledger keeps review lock and blocks admission',()=>temporary(async root=>{
+ const owner=child(root,'exit-code');await owner.acquired;assert.notEqual(await owner.exited,0);
+ const target=(await records(root))[0],runId=basename(dirname(target.path)),qa=executor(root);
+ const original=fs.openSync;let injected=false;
+ try{
+  fs.openSync=((...args:Parameters<typeof fs.openSync>)=>{
+   if(typeof args[0]==='string'&&/\/reconciliation-[a-f0-9-]+\.json$/.test(args[0])){injected=true;throw Object.assign(new Error('synthetic receipt write failure'),{code:'EIO'});}
+   return original(...args);
+  }) as typeof fs.openSync;
+  syncBuiltinESMExports();
+  assert.throws(()=>qa.reconcile({runId,decision:'retain',reason:'Retain failure evidence after explicit review'}),/synthetic receipt write failure/);
+ }finally{fs.openSync=original;syncBuiltinESMExports();}
+ assert.equal(injected,true);
+ assert.equal(JSON.parse(await readFile(target.path,'utf8')).status,'retained');
+ const lock=join(dirname(target.path),'reconciliation.lock.json');assert.ok((await readFile(lock,'utf8')).length>0);
+ let started=false;await assert.rejects(()=>qa.run(runOptions,async()=>{started=true;}),/Unreconciled QA runs/);assert.equal(started,false);
+}));
+
+test('reconciliation refuses a workspace lock acquired during inspection',()=>temporary(async root=>{
+ const owner=child(root,'exit-code');await owner.acquired;assert.notEqual(await owner.exited,0);
+ const target=(await records(root))[0],before=await readFile(target.path,'utf8'),runId=basename(dirname(target.path));
+ const lock=join(root,'var','qa-executor.lock.json');
+ const qa=executor(root,{resourceUsage:()=>{writeFileSync(lock,'{"run_id":"other-active-run"}\n',{mode:0o600,flag:'wx'});return [];}});
+ assert.throws(()=>qa.reconcile({runId,decision:'retain',reason:'Retain failure evidence after explicit review'}),/workspace lock changed during reconciliation/i);
+ assert.equal(await readFile(target.path,'utf8'),before);
+ assert.equal(await readFile(lock,'utf8'),'{"run_id":"other-active-run"}\n');
+}));
+
+test('reconciliation refuses a dangling workspace lock created during inspection',()=>temporary(async root=>{
+ const owner=child(root,'exit-code');await owner.acquired;assert.notEqual(await owner.exited,0);
+ const target=(await records(root))[0],before=await readFile(target.path,'utf8'),runId=basename(dirname(target.path));
+ const lock=join(root,'var','qa-executor.lock.json');
+ const qa=executor(root,{resourceUsage:()=>{symlinkSync('missing-workspace-lock',lock);return [];}});
+ assert.throws(()=>qa.reconcile({runId,decision:'retain',reason:'Retain failure evidence after explicit review'}),/workspace lock changed during reconciliation/i);
+ assert.equal(await readFile(target.path,'utf8'),before);
+ const {readlink}=await import('node:fs/promises');assert.equal(await readlink(lock),'missing-workspace-lock');
+}));
+
+test('an unfinished reconciliation lock blocks admission even after ledger became retained',()=>temporary(async root=>{
+ const qa=executor(root);await qa.run(runOptions,async()=>{});
+ const target=(await records(root))[0],ledger=JSON.parse(await readFile(target.path,'utf8'));
+ ledger.status='retained';await writeFile(target.path,JSON.stringify(ledger)+'\n',{mode:0o600});
+ const reviewLock=join(dirname(target.path),'reconciliation.lock.json');
+ const bytes=JSON.stringify({owner:'synthetic-crashed-review',process:{pid:999999,start:'dead',host:'fixture'},at:'2026-01-01T00:00:00Z'})+'\n';
+ await writeFile(reviewLock,bytes,{mode:0o600,flag:'wx'});
+ let started=false;
+ await assert.rejects(()=>qa.run(runOptions,async()=>{started=true;}),/Unreconciled QA runs/);
+ assert.equal(started,false);assert.equal(await readFile(reviewLock,'utf8'),bytes);
+ assert.equal(JSON.parse(await readFile(target.path,'utf8')).status,'retained');
+}));
+
+test('a dangling reconciliation lock symlink blocks ordinary admission',()=>temporary(async root=>{
+ const qa=executor(root);await qa.run(runOptions,async()=>{});
+ const target=(await records(root))[0],reviewLock=join(dirname(target.path),'reconciliation.lock.json');
+ await symlink('missing-review-target',reviewLock);
+ let started=false;await assert.rejects(()=>qa.run(runOptions,async()=>{started=true;}),/Unreconciled QA runs/);
+ assert.equal(started,false);
+ const {readlink}=await import('node:fs/promises');assert.equal(await readlink(reviewLock),'missing-review-target');
+}));
+
+test('an executor-shaped directory with missing or incompatible ledger blocks admission',()=>temporary(async root=>{
+ const parent=join(root,'var','jobs');await mkdir(parent,{recursive:true});
+ const runId='qa-tests-aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';const directory=join(parent,runId);await mkdir(directory);
+ let started=false;await assert.rejects(()=>executor(root).run(runOptions,async()=>{started=true;}),/Unreconciled QA runs/);assert.equal(started,false);
+ const ledger=join(directory,'retention.json');await writeFile(ledger,JSON.stringify({schema:'unknown-future-schema'})+'\n');
+ await assert.rejects(()=>executor(root).run(runOptions,async()=>{started=true;}),/Unreconciled QA runs/);assert.equal(started,false);
+ assert.equal(JSON.parse(await readFile(ledger,'utf8')).schema,'unknown-future-schema');
+}));
+
+test('executor ledger with a mismatched identity or unknown status blocks admission',()=>temporary(async root=>{
+ const qa=executor(root);await qa.run(runOptions,async()=>{});
+ const target=(await records(root))[0],original=JSON.parse(await readFile(target.path,'utf8'));
+ for(const mutation of [{id:'qa-another-run'},{root:join(root,'other')},{status:'unrecognized'}]){
+  await writeFile(target.path,JSON.stringify({...original,...mutation})+'\n');
+  let started=false;await assert.rejects(()=>qa.run(runOptions,async()=>{started=true;}),/Unreconciled QA runs/);assert.equal(started,false);
+ }
+}));
+
+test('independent evidence jobs using a different schema do not become executor runs',()=>temporary(async root=>{
+ const directory=join(root,'var','jobs','qa-independent-evidence');await mkdir(directory,{recursive:true});
+ await writeFile(join(directory,'retention.json'),JSON.stringify({schema:'curriculos/qa-overlay-retention-v1'})+'\n');
+ let started=false;await executor(root).run(runOptions,async()=>{started=true;});assert.equal(started,true);
 }));
 
 test('an admission crash before the ledger exists is listed and requires explicit reconciliation',()=>temporary(async root=>{
