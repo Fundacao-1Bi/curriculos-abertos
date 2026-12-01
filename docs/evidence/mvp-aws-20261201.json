@@ -1,0 +1,197 @@
+{
+  "verified_at": "2026-12-01T21:57:50.640832+00:00",
+  "public_url": "https://curriculos-abertos.fundacao1bi.com.br",
+  "git_revision": "ced5999383789c9f89b502f8187c4bef0305d6b8",
+  "release_packages_sha256": {
+    "code.tar.gz": "16b162fd922a312148ab6a67eea207fe672884777c6108f7656b465badfa41e7",
+    "catalog.tar.gz": "95ff7dc1e6dc51d7e25d0ebb9dd4480fce01b18efbd56e30ddbec6e199cbf699",
+    "inputs.tar.gz": "c241b9a89e39c1a65789abc26fd11d2f45f0c9795e35ec7b79941ed882425316"
+  },
+  "aws": {
+    "region": "us-east-1",
+    "compute": "one EC2 t3.large, Amazon Linux 2023 x86_64",
+    "storage": "encrypted 80 GiB gp3",
+    "stack_status": "UPDATE_COMPLETE",
+    "ssm_deployment": "Success",
+    "public_ingress_tcp": [
+      80,
+      443
+    ]
+  },
+  "public_smoke": {
+    "started_at": "2026-12-01T21:55:39.797561+00:00",
+    "base_url": "https://curriculos-abertos.fundacao1bi.com.br",
+    "edition": "ca-ebef7af757e97c7be441",
+    "passed": true,
+    "ready": {
+      "status": "ready",
+      "database": "ok",
+      "publication": "ca-ebef7af757e97c7be441",
+      "worker": "ok"
+    },
+    "curriculum_details": [
+      {
+        "id": "rr-ef-000421",
+        "source": "rr-dcr-ei-ef",
+        "page": 304
+      },
+      {
+        "id": "to-ef-000257",
+        "source": "to-dct-ef-linguagens",
+        "page": 118
+      }
+    ],
+    "comparison": [
+      "SP",
+      "PE",
+      "MG"
+    ],
+    "mcp_protocol": "2025-11-25",
+    "admin_anonymous": 401,
+    "exports": [
+      {
+        "format": "json",
+        "id": "b0b293a9-2c3c-414d-b0d9-d61c35cf3c17",
+        "sha256": "6f9cc79b4e2c6ebb173099d781c14057517b01553107e22d94a2737a11d8823b",
+        "bytes": 7039
+      },
+      {
+        "format": "csv",
+        "id": "9af300b9-d496-4944-bcaa-7bf7caae437a",
+        "sha256": "abfacf46a0ec36dffefb0e745febae3ed8fb83e2128d0c47685f40f5ee32edb6",
+        "bytes": 5234
+      }
+    ]
+  },
+  "catalogue_and_tls": {
+    "partition_counts_exact": 81,
+    "ufs": 27,
+    "state_records": 65156,
+    "all_records": 66877,
+    "manifest_sha256": "ef1914dc9dc026970547e256891ea299d43668b36974690aa3bf1a9654781692",
+    "rr_to_missing_components": {
+      "RR": 0,
+      "TO": 0
+    },
+    "tls": "TLSv1.3",
+    "cert_expires": "Mar  1 20:57:04 2027 GMT",
+    "issuer": [
+      [
+        [
+          "countryName",
+          "US"
+        ]
+      ],
+      [
+        [
+          "organizationName",
+          "Let's Encrypt"
+        ]
+      ],
+      [
+        [
+          "commonName",
+          "YE2"
+        ]
+      ]
+    ]
+  },
+  "browser": {
+    "desktop": {
+      "search": "EF06LE01",
+      "opened": "rr-ef-000421",
+      "component": "Língua Espanhola",
+      "pdf_page": 304
+    },
+    "mobile_emulation": {
+      "search": "EF04LP14-TO",
+      "detail": "to-ef-000257",
+      "component": "Língua Portuguesa",
+      "pdf_page": 118
+    }
+  },
+  "backup": {
+    "s3": "private, versioned",
+    "first_backup_verified": true,
+    "object_bytes": {
+      "SHA256SUMS": 388,
+      "data.tgz": 60929494,
+      "database.dump": 16386756,
+      "ready.json": 88,
+      "release.env": 445,
+      "storage.tgz": 3821
+    },
+    "logical_backup_retention_days": 35,
+    "daily_ebs_snapshot_retention_count": 7,
+    "separate_host_recovery_drill_performed": false
+  },
+  "runtime_dependency_audit": {
+    "git_revision": "ced5999383789c9f89b502f8187c4bef0305d6b8",
+    "package_lock_sha256": "ad9fa270547e039d6db5d5acc3d2c556eb672f12c3250f74b9c2617e7dd38327",
+    "runtime": "Linux x86-64, Debian userspace on Amazon Linux 2023 EC2",
+    "advisories": {
+      "@hono/node-server": {
+        "installed_paths": [
+          "node_modules/@hono/node-server"
+        ],
+        "severity": "moderate",
+        "sources": [
+          "https://github.com/advisories/GHSA-jpvv-r467-5p4w",
+          "https://github.com/advisories/GHSA-qv5m-9pm6-hqp3"
+        ],
+        "fix_available": true
+      },
+      "cross-spawn": {
+        "installed_paths": [
+          "node_modules/cross-spawn"
+        ],
+        "severity": "critical",
+        "sources": [
+          "https://github.com/advisories/GHSA-ghv9-86vm-4v8m"
+        ],
+        "fix_available": true
+      },
+      "hono": {
+        "installed_paths": [
+          "node_modules/hono"
+        ],
+        "severity": "moderate",
+        "sources": [
+          "https://github.com/advisories/GHSA-4m76-xfj5-7975",
+          "https://github.com/advisories/GHSA-h7mg-cq63-vhpq",
+          "https://github.com/advisories/GHSA-46wx-v44x-9hh2",
+          "https://github.com/advisories/GHSA-4h7h-rv7c-7m2v",
+          "https://github.com/advisories/GHSA-3gg2-335m-rxc6"
+        ],
+        "fix_available": true
+      },
+      "next": {
+        "installed_paths": [
+          "node_modules/next"
+        ],
+        "severity": "moderate",
+        "sources": [
+          "https://github.com/advisories/GHSA-mfr8-8qww-v76h",
+          "https://github.com/advisories/GHSA-vc7v-qv4w-wrv8",
+          "https://github.com/advisories/GHSA-7qx7-33qx-rqx2",
+          "https://github.com/advisories/GHSA-f3mh-rxg3-f5g2",
+          "https://github.com/advisories/GHSA-pc58-hwjq-p385",
+          "https://github.com/advisories/GHSA-rhh4-g77r-r9qj",
+          "https://github.com/advisories/GHSA-vvgp-ww4w-46vf"
+        ],
+        "fix_available": {
+          "name": "next",
+          "version": "16.4.6",
+          "isSemVerMajor": false
+        }
+      }
+    },
+    "critical_advisory_scope": "GHSA-ghv9-86vm-4v8m affects Windows batch files; the production runtime uses Linux. The 7.0.6 lockfile copy is in the affected package version range. Upgrade available in 7.1.0.",
+    "moderate_followup": "Three runtime packages flagged: next, hono and @hono/node-server. No package dismissals."
+  },
+  "acceptance_limits": [
+    "Single-node deployment",
+    "Public functional smoke; load thresholds were not remeasured in this release.",
+    "Curricular coverage can be partial."
+  ]
+}
