@@ -51,6 +51,8 @@ def remote_command(sha, bucket, domain, code_digest, catalog_digest):
     return f"""bash -se <<'CURRICULOS_PUBLISH'
 set -euo pipefail
 umask 022
+cloud-init status --wait
+systemctl is-active --quiet docker
 sha={shlex.quote(sha)}
 bucket={shlex.quote(bucket)}
 domain={shlex.quote(domain)}
