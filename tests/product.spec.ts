@@ -10,9 +10,9 @@ test('consulta integrada, fontes, 27 UFs, filtros, comparação e acessibilidade
  const publications=await request.get('/api/v1/publicacoes?publication='+encodeURIComponent(found.publication));expect(publications.ok()).toBeTruthy();
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  await page.goto('/?publication='+encodeURIComponent(found.publication));await expect(page.locator('h1')).toBeVisible();
- await expect(page.locator('.uf-card')).toHaveCount(27);
+ await expect(page.getByRole('region',{name:'Currículos por estado'}).locator('a[href^="/ufs/"]')).toHaveCount(27);
  await page.getByLabel('Código, trecho ou tema',{exact:true}).fill(item.code??item.text.slice(0,25));
- await page.getByRole('button',{name:/Explorar/}).click();
+ await page.getByRole('button',{name:'Buscar',exact:true}).click();
  await expect(page).toHaveURL(/buscar.*publication=/);await expect(page.locator('.learning-list')).toBeVisible();
  const searchUrl=page.url();await page.locator('.learning-list a').first().click();
  await expect(page).toHaveURL(/\/aprendizagens\//);
@@ -29,7 +29,10 @@ test('consulta integrada, fontes, 27 UFs, filtros, comparação e acessibilidade
  await page.getByRole('combobox',{name:'Terceira UF (opcional)',exact:true}).selectOption('PR');
  await page.getByRole('button',{name:/Comparar currículos/}).click();
  await expect(page.locator('.compare-column')).toHaveCount(3);
- await page.goto('/analises?publication='+encodeURIComponent(found.publication));await expect(page.locator('main')).toContainText(/denominador|Denominador|universo/);
+ await page.goto('/analises?publication='+encodeURIComponent(found.publication));
+ await expect(page.getByRole('heading',{level:1,name:'Dados do catálogo'})).toBeVisible();
+ const count=Intl.NumberFormat('pt-BR').format(found.total);
+ await expect(page.getByRole('main')).toContainText(count+(found.total===1?' registro encontrado':' registros encontrados'));
  for(const path of ['/downloads','/publicacoes','/desenvolvedores','/contribuir']){
   await page.goto(path+'?publication='+encodeURIComponent(found.publication));await expect(page.locator('h1')).toBeVisible();await expect(page.locator('body')).not.toContainText('Application error');
  }
@@ -37,7 +40,7 @@ test('consulta integrada, fontes, 27 UFs, filtros, comparação e acessibilidade
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Sem overflow horizontal global').toBeTruthy();
  const a11y=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
  expect(a11y.violations.map(v=>({id:v.id,impact:v.impact,description:v.description,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
- await page.goto('/?publication='+encodeURIComponent(found.publication));await expect(page.locator('.uf-card')).toHaveCount(27);
+ await page.goto('/?publication='+encodeURIComponent(found.publication));await expect(page.getByRole('region',{name:'Currículos por estado'}).locator('a[href^="/ufs/"]')).toHaveCount(27);
  await page.keyboard.press('Tab');expect(await page.evaluate(()=>document.activeElement?.tagName)).toBe('A');
  await page.getByRole('heading',{level:1}).click();
  expect(errors).toEqual([]);
@@ -71,8 +74,9 @@ test('J01 nacional: cada UF expõe registros reais e fontes na mesma publicaçã
   await page.goto('/ufs/'+uf.uf+'?publication='+encodeURIComponent(catalog.publication));
   await expect(page.locator('main')).toContainText(uf.name);
   await page.goto('/aprendizagens/'+encodeURIComponent(item.id)+'?publication='+encodeURIComponent(catalog.publication));
-  await expect(page.locator('.detail-text')).toHaveText(item.text);
-  await expect(page.locator('main')).toContainText('Confira a evidência');
+  await expect(page.locator('.detail-text').first()).toHaveText(item.text);
+  await expect(page.getByRole('heading',{name:'Fonte do texto'})).toBeVisible();
+  await expect(page.locator('.evidence-list .evidence').first()).toBeVisible();
  }
 });
 
@@ -93,14 +97,16 @@ test('J01 estrutura documental: navegar até filhos e evidência sem conhecer c�
  const entry=page.locator('details').filter({has:page.locator('summary').filter({hasText:node.text})}).last();
  await expect(entry.locator('summary').first()).toContainText(node.text);
  await expect(entry).toHaveAttribute('open','');
- await entry.getByRole('link',{name:/Consultar .*filho/}).first().click();
+ await entry.locator('a[href^="/buscar?"]').first().click();
  await expect(page).toHaveURL(/parent_id=/);await expect(page.locator('.learning-list')).toBeVisible();
  await page.getByRole('button',{name:'Aplicar filtros'}).click();
  await expect(page).toHaveURL(new RegExp('parent_id='+encodeURIComponent(node.id)));
  await expect(page.locator('.learning-list')).toBeVisible();
  await page.locator('.learning-list a').first().click();
  await expect(page).toHaveURL(/\/aprendizagens\//);
- await expect(page.locator('.detail-text')).not.toBeEmpty();await expect(page.locator('main')).toContainText('Confira a evidência');
+ await expect(page.locator('.detail-text').first()).not.toBeEmpty();
+ await expect(page.getByRole('heading',{name:'Fonte do texto'})).toBeVisible();
+ await expect(page.locator('.evidence-list .evidence').first()).toBeVisible();
 });
 
 test('J02 ficha preserva relações ao chegar de uma página posterior da busca',async({page,request})=>{
@@ -111,8 +117,21 @@ test('J02 ficha preserva relações ao chegar de uma página posterior da busca'
  const item=relation.members[0],other=relation.members.find((member:{item_id:string})=>member.item_id!==item.item_id);expect(other).toBeDefined();
  await page.goto('/aprendizagens/'+encodeURIComponent(item.item_id)+'?'+new URLSearchParams({publication:result.publication,page:'2'}));
  const section=page.locator('.detail-block').filter({has:page.getByRole('heading',{name:'Relações curriculares',exact:true})});
- await expect(section.getByRole('link',{name:other.item_id,exact:true}).first()).toBeVisible();
- await expect(section).toContainText(relation.method);
- await page.getByRole('link',{name:'← Voltar aos resultados com os filtros',exact:true}).click();
+ const relatedPath='/aprendizagens/'+encodeURIComponent(other.item_id);
+ const relatedLink=section.locator(`a[href^="${relatedPath}?"]`).first();
+ await expect(relatedLink).toBeVisible();
+ const relatedUrl=new URL((await relatedLink.getAttribute('href'))!,page.url());
+ expect(relatedUrl.pathname).toBe(relatedPath);
+ expect(relatedUrl.searchParams.get('publication')).toBe(result.publication);
+ const relationLink=section.locator('a[href^="/api/v1/correspondencias?"]');
+ await expect(relationLink).toBeVisible();
+ const relationUrl=new URL((await relationLink.getAttribute('href'))!,page.url());
+ expect(relationUrl.searchParams.get('item_id')).toBe(item.item_id);
+ expect(relationUrl.searchParams.get('publication')).toBe(result.publication);
+ const relationResponse=await request.get(relationUrl.href);
+ expect(relationResponse.ok()).toBeTruthy();
+ const detail=await relationResponse.json();
+ expect(detail.data).toContainEqual(expect.objectContaining({id:relation.id,method:relation.method}));
+ await page.getByRole('link',{name:/Voltar à busca/}).click();
  await expect(page).toHaveURL(/\/buscar\?/);expect(new URL(page.url()).searchParams.get('page')).toBe('2');
 });

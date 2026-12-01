@@ -1,7 +1,53 @@
 import Link from 'next/link';
-import {HierarchyExplorer,type HierarchyNode} from '@/components/hierarchy';
+import { HierarchyExplorer, type HierarchyNode } from '@/components/hierarchy';
 import { getCurriculum, getStructure, searchLearnings } from '@/domain/service';
 import { curriculumDetailQueries } from '@/domain/curriculum-detail-query';
-import { canonicalParam, found, Heading, Publication, Notice, LearningCard, Empty, DataTable, row, rows, string, queryFrom, url, type SearchParams, label } from '@/components/view';
-export const dynamic='force-dynamic';
-export default async function Curriculum({params,searchParams}:{params:Promise<{id:string}>;searchParams:SearchParams}){const {id:rawId}=await params;const id=canonicalParam(rawId);const query=await queryFrom(searchParams);const curriculum=await found(getCurriculum(id,curriculumDetailQueries(query,id).identity));const c=row(curriculum.data);const fixed={...curriculumDetailQueries(query,id,curriculum.publication).scope,publication:curriculum.publication};const [structure,items]=await Promise.all([getStructure(id,fixed),searchLearnings({...fixed,limit:10})]);return <><Link className="back-link" href={url('/ufs/'+string(c.uf),{publication:fixed.publication})}>← {string(c.uf)}</Link><Heading eyebrow="Referencial / Edição documental" title={string(c.title)}><p>{string(c.issuer)} · {string(c.edition,'Edição não informada')}</p></Heading><Publication id={fixed.publication}/><dl className="metadata-grid"><div><dt>Jurisdição</dt><dd>{string(c.uf)}</dd></div><div><dt>Etapas</dt><dd>{Array.isArray(c.stages)?c.stages.map(s=>label(String(s))).join(' · '):'Não informadas'}</dd></div><div><dt>Situação de cobertura</dt><dd>{string(c.coverage_status,'Não reconciliada')}</dd></div></dl><div className="section"><Notice title="Edição e vigência">A identidade desta edição não comprova vigência atual. Consulte as evidências de homologação, aplicação e atualização em cada documento associado. <Link href={url('/fontes',{publication:fixed.publication,uf:c.uf})}>Ver fontes do referencial →</Link></Notice></div><section className="section"><div className="section-heading"><h2>Estrutura do referencial</h2><Link href={url('/buscar',fixed)}>Explorar todos os itens ↗</Link></div><DataTable data={structure.data} caption="Etapas, componentes e organização identificados na fonte" columns={['stage','component','area','item_count','kinds','year_labels']}/>{rows(row(structure.hierarchy).nodes).length?<HierarchyExplorer nodes={rows(row(structure.hierarchy).nodes) as unknown as HierarchyNode[]} publication={curriculum.publication} curriculum={id}/>:<Notice title="Hierarquia ainda não estruturada">{string(row(structure.hierarchy).pending_reason,'Consulte a estrutura por etapa e componente e o documento de origem.')}</Notice>}<div className="toolbar">{rows(structure.data).map((s,i)=><Link className="button secondary" key={i} href={url('/buscar',{...fixed,stage:s.stage,component:s.component})}>{label(string(s.stage))} · {string(s.component,'Organização por área')}</Link>)}</div></section><section className="section"><div className="section-heading"><h2>Aprendizagens deste referencial</h2><Link href={url('/downloads',fixed)}>Baixar recorte ↓</Link></div>{rows(items.data).length?<div className="learning-list">{rows(items.data).map(item=><LearningCard key={String(item.id)} item={item} publication={fixed.publication} query={fixed}/>)}</div>:<Empty publication={fixed.publication}/>}</section></>}
+import { canonicalParam, found, Heading, Publication, LearningCard, Empty, row, rows, string, queryFrom, url, type SearchParams, label, format } from '@/components/view';
+import { UFS, type UF } from '@/shared/contracts';
+
+export const dynamic = 'force-dynamic';
+
+export default async function Curriculum({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
+  const id = canonicalParam((await params).id);
+  const query = await queryFrom(searchParams);
+  const curriculum = await found(getCurriculum(id, curriculumDetailQueries(query, id).identity));
+  const c = row(curriculum.data);
+  const fixed = { ...curriculumDetailQueries(query, id, curriculum.publication).scope, publication: curriculum.publication };
+  const [structure, items] = await Promise.all([getStructure(id, fixed), searchLearnings({ ...fixed, limit: 10 })]);
+  const nodes = rows(row(structure.hierarchy).nodes) as unknown as HierarchyNode[];
+  const sections = rows(structure.data);
+  const area = c.uf === 'BR' ? 'BNCC' : UFS[c.uf as UF] ?? string(c.uf);
+  const description = [c.issuer, c.edition, Array.isArray(c.stages) && c.stages.map(s => label(String(s))).join(' · ')].filter(Boolean).join(' · ');
+
+  return <>
+    <Link className="back-link" href={c.uf === 'BR' ? url('/buscar', { uf: 'BR', publication: fixed.publication })
+      : url('/ufs/' + string(c.uf), { publication: fixed.publication })}>← {area}</Link>
+    <Heading title={string(c.title)}>{description && <p>{description}</p>}</Heading>
+    <div className="toolbar">
+      <Link href={url('/buscar', fixed)}>Buscar neste currículo</Link>
+      <Link href={url('/downloads', fixed)}>Baixar dados</Link>
+      <Link href={url('/fontes', { publication: fixed.publication, uf: c.uf })}>Consultar documentos de {area}</Link>
+    </div>
+    {sections.length > 0 && <section className="section"><h2>Etapas e componentes</h2>
+      <div className="table-scroll" tabIndex={0} role="region" aria-label="Etapas e componentes do currículo">
+        <table><thead><tr><th scope="col">Etapa e componente</th><th scope="col">Anos ou faixas</th><th scope="col">Registros</th></tr></thead>
+          <tbody>{sections.map((section, index) => {
+            const title = [label(String(section.stage)), section.area, section.component].filter(Boolean).join(' · ');
+            const years = [section.year_labels, section.age_groups].flatMap(value => Array.isArray(value) ? value : []).join(', ');
+            return <tr key={index}><td><Link href={url('/buscar', { ...fixed, stage: section.stage, component: section.component, area: section.area })}>{title}</Link></td>
+              <td>{years || 'Não informados'}</td><td>{format(section.item_count)}</td></tr>;
+          })}</tbody>
+        </table>
+      </div>
+      {nodes.length > 0 && <HierarchyExplorer nodes={nodes} publication={curriculum.publication} curriculum={id} />}
+    </section>}
+    {nodes.length > 0 && !sections.length && <HierarchyExplorer nodes={nodes} publication={curriculum.publication} curriculum={id} />}
+    <section className="section"><div className="section-heading"><h2>Registros do currículo</h2>
+      {Number(items.total) > items.data.length && <Link href={url('/buscar', fixed)}>Ver todos os {format(items.total)} registros</Link>}</div>
+      {items.data.length ? <div className="learning-list">{items.data.map(item =>
+        <LearningCard key={item.id} item={item} publication={fixed.publication} query={fixed} />
+      )}</div> : <Empty publication={fixed.publication}>O catálogo ainda não tem registros de aprendizagem deste currículo.</Empty>}
+    </section>
+    <Publication id={fixed.publication} />
+  </>;
+}

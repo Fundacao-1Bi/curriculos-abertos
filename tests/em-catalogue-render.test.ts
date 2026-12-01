@@ -48,8 +48,7 @@ test('EM entry reads the same publication and presents scoped counts without ass
   assert.equal(result.data.find(row=>row.uf==='AP')?.learning_item_count,0);
   const element=await EnsinoMedio({searchParams:Promise.resolve({publication:published,stage:'EI'})});
   const html=renderToStaticMarkup(element);
-  assert.match(html,/2 \/ 27/);
-  assert.match(html,/5<\/strong><span>registros de Ensino Médio/);
+  assert.match(html,/5 registros em 2 das 27 unidades federativas/);
   assert.match(html,/A cobertura de componentes e séries varia entre as UFs/);
   assert.equal((html.match(/class="uf-card"/g)??[]).length,27);
   assert.match(html,/publication=isolated-cumulative-publication&amp;stage=EM&amp;uf=AP/);

@@ -3,28 +3,33 @@ import assert from 'node:assert/strict';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { GlobalFooterContent, GlobalFooterFallback, GlobalHeaderContent, GlobalHeaderFallback } from '../src/components/global-navigation';
 
-test('navegação global preserva a publicação histórica e codifica seu identificador',()=>{
- const publication='snapshot A&1';
- const header=renderToStaticMarkup(<GlobalHeaderContent name="Currículos" publication={publication}/>);
- const footer=renderToStaticMarkup(<GlobalFooterContent name="Currículos" publication={publication}/>);
- for(const path of ['/','/buscar','/comparar','/analises','/fontes','/desenvolvedores']) assert.ok(header.includes(`href="${path}?publication=snapshot+A%261"`),path);
- for(const path of ['/','/publicacoes','/downloads','/contribuir']) assert.ok(footer.includes(`href="${path}?publication=snapshot+A%261"`),path);
- assert.ok(footer.includes('href="/admin"'));
+test('navegação pública preserva a edição em todos os destinos', () => {
+  const publication = 'snapshot A&1';
+  const header = renderToStaticMarkup(<GlobalHeaderContent name="Currículos" publication={publication} pathname="/comparar"/>);
+  const footer = renderToStaticMarkup(<GlobalFooterContent name="Currículos" publication={publication}/>);
+
+  for (const [html, paths] of [
+    [header, ['/', '/buscar', '/comparar', '/fontes', '/desenvolvedores']],
+    [footer, ['/', '/analises', '/publicacoes', '/downloads', '/contribuir']],
+  ] as const) {
+    for (const path of paths) assert.ok(html.includes(`href="${path}?publication=snapshot+A%261"`), path);
+    assert.doesNotMatch(html, /href="\/admin\b/);
+  }
+  const currentLinks = header.match(/<a\b[^>]*aria-current="page"[^>]*>/g) ?? [];
+  assert.equal(currentLinks.length, 1);
+  assert.match(currentLinks[0], /href="\/comparar\?publication=snapshot\+A%261"/);
 });
 
-test('navegação global sem publicação mantém os caminhos normais',()=>{
- const header=renderToStaticMarkup(<GlobalHeaderContent name="Currículos" publication={null}/>);
- assert.ok(header.includes('href="/buscar"'));
- assert.ok(!header.includes('publication='));
+test('navegação global sem publicação mantém os caminhos normais', () => {
+  const header = renderToStaticMarkup(<GlobalHeaderContent name="Currículos" publication={null}/>);
+  assert.ok(header.includes('href="/buscar"'));
+  assert.ok(!header.includes('publication='));
 });
 
-test('fallback oferece navegação sem fingir que conhece a publicação histórica',()=>{
- const header=renderToStaticMarkup(<GlobalHeaderFallback name="Currículos"/>);
- const footer=renderToStaticMarkup(<GlobalFooterFallback/>);
- for(const html of [header,footer]) {
-  assert.ok(html.includes('href="/publicacoes"'));
-  assert.ok(html.includes('href="#conteudo"'));
-  assert.ok(html.includes('Selecione a versão novamente no catálogo.'));
-  assert.ok(!html.includes('href="/buscar"'));
- }
+test('durante o carregamento, os atalhos mantêm o leitor na edição aberta', () => {
+  const header = renderToStaticMarkup(<GlobalHeaderFallback name="Currículos"/>);
+  const footer = renderToStaticMarkup(<GlobalFooterFallback/>);
+  for (const html of [header, footer]) {
+    assert.deepEqual([...html.matchAll(/href="([^"]+)"/g)].map(match => match[1]), ['#conteudo']);
+  }
 });

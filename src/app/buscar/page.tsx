@@ -1,8 +1,49 @@
 import Link from 'next/link';
-import {listKindOptions} from '@/domain/filters';
+import { listKindOptions } from '@/domain/filters';
 import { searchLearnings } from '@/domain/service';
-import { captureInput, Heading, Publication, Filters, LearningCard, Empty, Pagination, queryFrom, rows, format, type SearchParams, Notice, url } from '@/components/view';
-import { ExportButton, ShareButton } from '@/components/actions';
-export const dynamic='force-dynamic';
-export const metadata={title:'Buscar aprendizagens'};
-export default async function Search({searchParams}:{searchParams:SearchParams}){const query=await queryFrom(searchParams);const attempt=await captureInput(searchLearnings(query));if(!attempt.result)return <><Heading eyebrow="Consulta / Filtros inválidos" title="Ajuste os filtros da consulta."/><Notice title="Revise os campos">{attempt.error}</Notice><section className="section"><Filters query={query}/></section></>;const result=attempt.result;const fixed={...query,publication:result.publication};const items=rows(result.data);const kinds=await listKindOptions(result.publication);return <><Heading eyebrow="Consulta / Aprendizagens" title="Encontre uma aprendizagem."><p>Busque por código, redação original ou tema. Refine por contexto e acompanhe cada resultado até sua fonte.</p></Heading><div className="two-column"><aside aria-label="Filtros da busca"><Filters query={fixed} kinds={kinds}/><p className="muted" style={{marginTop:'1rem'}}>O filtro de ano considera anos individuais e a interseção de blocos documentados. Itens sem posicionamento não recebem um ano inferido.</p></aside><section aria-label="Resultados da busca"><div className="result-summary"><h2>{format(result.total??items.length)} resultado(s) no recorte</h2><Link href={url('/downloads',fixed)}>Exportar o recorte ↓</Link></div><Publication id={result.publication}/><div className="toolbar"><ShareButton publication={result.publication}/><ExportButton query={fixed} format="json"/></div>{items.length?<div className="learning-list">{items.map(item=><LearningCard key={String(item.id)} item={item} publication={result.publication} query={fixed}/>)}</div>:<Empty publication={result.publication}/>}<Pagination path="/buscar" query={fixed} total={result.total??items.length} page={result.page??1} limit={result.limit??25}/><Notice title="Sem resultado não significa ausência curricular">A busca percorre o conteúdo estruturado nesta publicação. Consulte a cobertura do recorte para distinguir conteúdo não localizado e processamento pendente.</Notice></section></div></>}
+import {
+  captureInput, Heading, Filters, LearningCard, Empty, Pagination, Publication,
+  queryFrom, rows, format, type SearchParams, Notice, url,
+} from '@/components/view';
+import { ShareButton } from '@/components/actions';
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Buscar aprendizagens' };
+
+export default async function Search({ searchParams }: { searchParams: SearchParams }) {
+  const query = await queryFrom(searchParams);
+  const attempt = await captureInput(searchLearnings(query));
+  if (!attempt.result) {
+    return <>
+      <Heading title="Buscar aprendizagens" />
+      <Notice title="Revise os filtros">{attempt.error}</Notice>
+      <section className="section"><Filters query={query} /></section>
+    </>;
+  }
+  const result = attempt.result;
+  const fixed = { ...query, publication: result.publication };
+  const items = rows(result.data);
+  const total = result.total ?? items.length;
+  const kinds = await listKindOptions(result.publication);
+
+  return <>
+    <Heading title="Buscar aprendizagens" />
+    <div className="two-column">
+      <aside aria-label="Filtros da busca"><Filters query={fixed} kinds={kinds} /></aside>
+      <section aria-label="Resultados da busca">
+        <div className="result-summary">
+          <h2>{format(total)} {total === 1 ? 'resultado' : 'resultados'}</h2>
+          <Link href={url('/downloads', fixed)}>Baixar resultados</Link>
+        </div>
+        <div className="toolbar"><ShareButton publication={result.publication} /></div>
+        {items.length ? <div className="learning-list">{items.map(item =>
+          <LearningCard key={String(item.id)} item={item} publication={result.publication} query={fixed} />
+        )}</div> : <Empty publication={result.publication}>
+          Tente outro termo ou retire um filtro. Alguns documentos estão disponíveis apenas em parte no catálogo.
+        </Empty>}
+        {total > 0 && <Pagination path="/buscar" query={fixed} total={total} page={result.page ?? 1} limit={result.limit ?? 25} />}
+        <Publication id={result.publication} />
+      </section>
+    </div>
+  </>;
+}

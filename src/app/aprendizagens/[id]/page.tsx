@@ -1,10 +1,100 @@
 import Link from 'next/link';
-import {hasPendingPrintedCode,hasPendingOcrCode,learningCodeLabel} from '@/shared/learning-code';
+import { hasPendingPrintedCode, hasPendingOcrCode, learningCodeLabel } from '@/shared/learning-code';
 import { getLearning, listRelations, listSources } from '@/domain/service';
 import { learningDetailQueries } from '@/domain/learning-detail-query';
-import type { Learning, Source } from '@/shared/contracts';
-import { canonicalParam, found, learningTextOrigin, Heading, Publication, Pagination, EvidenceList, Badge, DataTable, Notice, rows, string, label, queryFrom, url, type SearchParams } from '@/components/view';
+import { UFS, type Learning, type Source } from '@/shared/contracts';
+import {
+  canonicalParam, found, learningTextOrigin, Heading, Publication, Pagination,
+  EvidenceList, DataTable, rows, label, queryFrom, url, type SearchParams,
+} from '@/components/view';
 import { CopyButton, ShareButton } from '@/components/actions';
 import { DocumentaryContext } from '@/components/documentary-context';
-export const dynamic='force-dynamic';
-export default async function LearningDetail({params,searchParams}:{params:Promise<{id:string}>;searchParams:SearchParams}){const {id:rawId}=await params;const id=canonicalParam(rawId);const query=await queryFrom(searchParams);const result=await found(getLearning(id,query));const item=result.data as Learning;const origin=learningTextOrigin(item);const pendingTranscription=item.publication_status==='extracted_candidate'||item.extraction_status==='pending_documentary_review'||item.technical_validation_status==='source_locator_available_documentary_validation_pending';const detailQueries=learningDetailQueries(query,result.publication,id);const fixed=detailQueries.searchContext;const [relations,sources]=await Promise.all([listRelations(detailQueries.relations),listSources(detailQueries.sources)]);const ageEvidence=[...new Map(item.positions.flatMap(p=>p.age_evidence??[]).map(e=>[JSON.stringify(e),e])).values()];const positionColumns=['stage','component','area','year_label','years','age_group',...(item.positions.some(p=>p.age_label||p.age_min_months!=null)?['age_label','age_min_months','age_max_months']:[]),'period'];return <><Link className="back-link" href={url('/buscar',fixed)}>← Voltar aos resultados com os filtros</Link><Heading eyebrow={item.uf+' / '+label(item.kind)} title={learningCodeLabel(item)}><p>{item.positions.map(p=>[label(p.stage),p.component??p.area].filter(Boolean).join(' · ')).filter((x,i,a)=>a.indexOf(x)===i).join(' / ')}</p></Heading><Publication id={result.publication}/><div className="toolbar">{item.code?<CopyButton text={item.code}>Copiar código</CopyButton>:null}<CopyButton text={`${item.code??item.id}. ${item.text} — ${item.uf}. Fonte: ${item.source_id}. Publicação: ${result.publication}.`}/><ShareButton publication={result.publication}/><Link className="button secondary" href={url('/contribuir',{record_url:url('/aprendizagens/'+encodeURIComponent(id),{publication:result.publication})})}>Relatar erro</Link>{item.uf==='BR'?<Link className="button" href={url('/panorama/'+encodeURIComponent(id),{publication:result.publication})}>Ver panorama nas 27 UFs ↗</Link>:null}</div><section className="detail-block"><span className="eyebrow">{origin??(pendingTranscription?'Texto extraído · conferência pendente':'Texto da fonte curricular')}</span>{pendingTranscription&&!origin?<Notice title="Conferência documental pendente">A redação ou sua localização ainda requer conferência na fonte. Consulte a evidência original antes de utilizá-la como transcrição confirmada.</Notice>:null}{hasPendingPrintedCode(item)?<Notice title="Leitura do código pendente">A fonte contém um código impresso, mas a extração ainda não confirmou sua grafia. Consulte a evidência para conferir o identificador.</Notice>:null}{hasPendingOcrCode(item)?<Notice title="Possível código identificado pelo OCR">A extração encontrou um token que pode corresponder a um código. Sua presença e grafia oficiais ainda dependem da conferência dos glifos na fonte.</Notice>:null}<p className="detail-text">{item.text}</p>{item.editorial_note?<Notice title="Anotação do projeto">{item.editorial_note}</Notice>:null}</section><section className="detail-block"><h2>Contexto e posicionamentos</h2><DataTable data={item.positions} caption="Posicionamentos documentados — anos, blocos e faixas preservados" columns={positionColumns}/>{typeof item.position_unknown_reason==='string'?<p className="muted">{item.position_unknown_reason}</p>:null}{item.positions.map((p,i)=>p.age_unknown_reason?<p className="muted" key={i}>{p.age_unknown_reason}</p>:null)}{ageEvidence.length?<><h3>Evidências da faixa etária</h3><p className="muted">Os limites em meses expressam os cabeçalhos documentados; a faixa original permanece no registro.</p><EvidenceList evidence={ageEvidence} sources={[...(item.source?[item.source as Source]:[]),...rows(sources.data) as unknown as Source[]]} publication={result.publication}/></>:null}<dl className="metadata-grid"><div><dt>Identificador estável</dt><dd><code>{item.id}</code></dd></div><div><dt>Referencial</dt><dd><Link href={url('/curriculos/'+encodeURIComponent(item.curriculum_id),fixed)}>{item.curriculum_id}</Link></dd></div><div><dt>Revisão da extração</dt><dd>{item.extraction_revision}</dd></div></dl></section><DocumentaryContext items={Array.isArray(item.documentary_context)?item.documentary_context as Learning[]:[]} hasMore={item.documentary_context_has_more===true} publication={result.publication} sources={[...(item.source?[item.source as Source]:[]),...rows(sources.data) as unknown as Source[]]}/><section className="detail-block"><h2>Relações curriculares</h2><Notice>Uma referência à BNCC não comprova equivalência integral entre redações. Tipo, origem, validação técnica, revisão pedagógica e publicação são dimensões distintas. Revisões por IA permanecem automatizadas.</Notice>{rows(relations.data).length?rows(relations.data).map(r=><article className="evidence" key={String(r.id)}><div className="learning-meta"><Badge>{label(string(r.relation_type))}</Badge><span>{label(string(r.origin))}</span></div><dl className="metadata-grid"><div><dt>Validação técnica</dt><dd>{label(string(r.technical_validation_status))}</dd></div><div><dt>Revisão pedagógica</dt><dd>{label(string(r.pedagogical_review_status))}</dd></div><div><dt>Publicação</dt><dd>{label(string(r.publication_status))}</dd></div></dl><p className="muted">Método: {string(r.method)}</p><ul>{rows(r.members).map((m,i)=><li key={i}><Link href={url('/aprendizagens/'+encodeURIComponent(String(m.item_id)),{publication:result.publication})}>{String(m.item_id)}</Link> · {m.role==='source'?'origem':'destino'} · {string(m.scope)}</li>)}</ul></article>):<p className="muted" style={{marginTop:'1rem'}}>Nenhuma correspondência localizada no recorte processado. A disponibilidade do mapeamento deve ser lida junto à cobertura editorial.</p>}{Number(relations.total)>100?<Pagination total={relations.total??0} page={relations.page??1} limit={relations.limit??100} path={'/aprendizagens/'+encodeURIComponent(id)} query={{...fixed,relation_page:query.relation_page}} pageKey="relation_page"/>:null}</section><section className="detail-block"><h2>Confira a evidência</h2><EvidenceList evidence={item.evidence} sources={[...(item.source?[item.source as Source]:[]),...rows(sources.data) as unknown as Source[]]} publication={result.publication}/></section></>}
+import { linkedLearnings } from '@/components/linked-learnings';
+
+export const dynamic = 'force-dynamic';
+
+export default async function LearningDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
+  const id = canonicalParam((await params).id);
+  const query = await queryFrom(searchParams);
+  const result = await found(getLearning(id, query));
+  const item = result.data as Learning;
+  const origin = learningTextOrigin(item);
+  const pendingTranscription = item.publication_status === 'extracted_candidate'
+    || item.extraction_status === 'pending_documentary_review'
+    || item.technical_validation_status === 'source_locator_available_documentary_validation_pending';
+  const detailQueries = learningDetailQueries(query, result.publication, id);
+  const fixed = detailQueries.searchContext;
+  const edition = { publication: result.publication };
+  const [relations, sources] = await Promise.all([listRelations(detailQueries.relations), listSources(detailQueries.sources)]);
+  const primarySource = item.source as Source | null;
+  const documents = [...(primarySource ? [primarySource] : []), ...sources.data];
+  const related = await linkedLearnings(relations.data.flatMap(r => r.members.map(m => m.item_id)).filter(other => other !== id), result.publication);
+  const ageEvidence = [...new Map(item.positions.flatMap(p => p.age_evidence ?? []).map(e => [JSON.stringify(e), e])).values()];
+  const positionColumns = ['stage', 'component', 'area', 'year_label', 'years', 'age_group', 'age_label', 'age_min_months', 'age_max_months', 'period']
+    .filter(key => rows(item.positions).some(p => p[key] != null && p[key] !== '' && (!Array.isArray(p[key]) || p[key].length)));
+  const area = item.uf === 'BR' ? 'BNCC' : UFS[item.uf];
+  const kind = label(item.kind);
+  const stages = [...new Set(item.positions.map(p => [label(p.stage), p.component || p.area].filter(Boolean).join(' · ')))];
+  const pages = [...new Set(item.evidence.filter(e => e.source_id === item.source_id && e.page != null).map(e => e.page))];
+  const reference = [
+    area, origin, item.code, item.text, primarySource?.issuer, primarySource?.title, primarySource?.edition,
+    pages.length ? 'PDF, p. ' + pages.join(', ') : null,
+    primarySource?.artifact_url || primarySource?.official_url, 'Currículos Abertos, edição ' + result.publication, 'Registro ' + item.id,
+  ].filter(Boolean).join(' — ');
+  const recordPath = '/aprendizagens/' + encodeURIComponent(id);
+
+  return <>
+    <Link className="back-link" href={url('/buscar', fixed)}>← Voltar à busca</Link>
+    <Heading eyebrow={area} title={item.code || kind.charAt(0).toLocaleUpperCase('pt-BR') + kind.slice(1)}>
+      {stages.length > 0 && <p>{stages.join(' / ')}</p>}
+    </Heading>
+    <section className="detail-block" aria-label="Texto da aprendizagem">
+      {origin && <p className="muted">{origin}</p>}
+      <p className="detail-text">{item.text}</p>
+      {!item.code && <p className="muted">{learningCodeLabel(item)}.</p>}
+      {item.code_origin === 'inferred' && <p className="muted">O código foi associado por inferência.</p>}
+      {pendingTranscription && <p className="muted">A transcrição deste trecho aguarda conferência no documento.</p>}
+      {(hasPendingPrintedCode(item) || hasPendingOcrCode(item)) && <a href="#fonte">Conferir o código na fonte</a>}
+      {item.editorial_note && <details><summary>Nota sobre o texto</summary><div>{item.editorial_note}</div></details>}
+      <div className="toolbar">
+        <CopyButton text={reference} /><ShareButton publication={result.publication} />
+        {item.code && <CopyButton text={item.code}>Copiar código</CopyButton>}
+        {item.uf === 'BR' && <Link href={url('/panorama/' + encodeURIComponent(id), edition)}>Ver nos currículos das 27 UFs</Link>}
+      </div>
+    </section>
+    <section className="detail-block" id="fonte"><h2>Fonte do texto</h2>
+      {item.evidence.length ? <EvidenceList evidence={item.evidence} sources={documents} publication={result.publication} />
+        : <p>{primarySource?.title ?? 'Fonte não identificada.'} A localização deste trecho no documento ainda é desconhecida.</p>}
+      <p><Link href={url('/curriculos/' + encodeURIComponent(item.curriculum_id), fixed)}>Consultar o currículo</Link></p>
+    </section>
+    <section className="detail-block"><h2>Etapa e organização curricular</h2>
+      {positionColumns.length ? <DataTable data={item.positions} caption="Organização indicada no documento" columns={positionColumns} />
+        : <p>A etapa e a posição deste trecho não estão identificadas no catálogo.</p>}
+      {item.positions.length > 0 && !item.positions.some(p => p.year_label || p.years?.length || p.age_group || p.age_label || p.age_min_months != null) &&
+        <p className="muted">Ano ou faixa etária não informado.</p>}
+      {ageEvidence.length > 0 && <details><summary>Fonte da faixa etária</summary><div>
+        <EvidenceList evidence={ageEvidence} sources={documents} publication={result.publication} />
+      </div></details>}
+    </section>
+    <DocumentaryContext items={Array.isArray(item.documentary_context) ? item.documentary_context as Learning[] : []}
+      hasMore={item.documentary_context_has_more === true} publication={result.publication} sources={documents} />
+    <section className="detail-block"><h2>Relações curriculares</h2>
+      {relations.data.length ? relations.data.map(relation => <article className="evidence" key={relation.id}>
+        <h3>{label(relation.relation_type)}</h3>
+        <p className="muted">{label(relation.origin)} · {label(relation.publication_status)} · {label(relation.pedagogical_review_status)}</p>
+        <ul>{relation.members.filter(m => m.item_id !== id).map((member, index) => {
+          const other = related.get(member.item_id);
+          return <li key={index}><Link href={url('/aprendizagens/' + encodeURIComponent(member.item_id), edition)}>
+            {other ? [other.uf === 'BR' ? 'BNCC' : other.uf, other.code, other.text].filter(Boolean).join(' · ') : member.item_id}
+          </Link></li>;
+        })}</ul>
+      </article>) : <p className="muted">O catálogo não registra vínculos para este texto.</p>}
+      {relations.data.length > 0 && <p><a href={url('/api/v1/correspondencias', detailQueries.relations)}>Dados dos vínculos em JSON</a></p>}
+      {Number(relations.total) > 100 && <Pagination total={relations.total ?? 0} page={relations.page ?? 1} limit={relations.limit ?? 100}
+        path={recordPath} query={{ ...fixed, relation_page: query.relation_page }} pageKey="relation_page" />}
+    </section>
+    <div className="toolbar"><Publication id={result.publication} />
+      <Link href={url('/contribuir', { ...edition, record_url: url(recordPath, edition) })}>Sugerir uma correção</Link>
+    </div>
+  </>;
+}

@@ -1,4 +1,15 @@
-import { Heading, Notice, queryFrom, type SearchParams } from '@/components/view';
+import { Heading, queryFrom, type SearchParams } from '@/components/view';
 import { ContributionForm } from '@/components/actions';
-export const metadata={title:'Contribuir com a qualidade dos dados'};
-export default async function Contribute({searchParams}:{searchParams:SearchParams}){const query=await queryFrom(searchParams);return <><Heading eyebrow="Participação / Correções e fontes" title="Ajude a tornar a fonte mais clara."><p>Relate um erro de transcrição, sugira uma fonte oficial ou conteste uma correspondência. Sua contribuição entra em uma fila persistente de curadoria.</p></Heading><Notice title="Uma sugestão é o início de uma revisão">O envio não modifica diretamente os dados públicos. A decisão de curadoria conserva justificativa, evidência e autoria real. Não inclua informações privadas ou dados de estudantes.</Notice><section className="section"><ContributionForm recordUrl={typeof query.record_url==='string'?query.record_url:''}/></section></>}
+
+export const metadata = { title: 'Sugerir uma correção' };
+
+export default async function Contribute({ searchParams }: { searchParams: SearchParams }) {
+  const query = await queryFrom(searchParams);
+
+  return <>
+    <Heading title="Sugerir uma correção">
+      <p>Encontrou um erro no texto, um vínculo com a BNCC que precisa de revisão ou um documento que falta no catálogo? Envie sua sugestão.</p>
+    </Heading>
+    <ContributionForm recordUrl={typeof query.record_url === 'string' ? query.record_url : ''}/>
+  </>;
+}

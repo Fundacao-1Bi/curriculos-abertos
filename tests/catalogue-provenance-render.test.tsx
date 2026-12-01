@@ -18,7 +18,7 @@ test('a state record distinguishes the national wording, inferred code and missi
  const html=renderToStaticMarkup(<LearningCard item={item} publication="publicacao"/>);
  assert.match(html,/Redação da BNCC/);
  assert.match(html,/Código associado por inferência/);
- assert.match(html,/Localização no PDF pendente/);
+ assert.match(html,/Página do PDF não identificada/);
  assert.doesNotMatch(html,/transcrição/i);
 });
 
@@ -27,8 +27,8 @@ test('a technical catalogue location does not direct a reader to its repository 
   document_type:'catalogo_de_extracao',official_url:'https://example.org/catalogo'};
  const evidence=[{source_id:source.id,page:null,section:'bnccs-pa-ef.json',excerpt:'Registro do catálogo'}];
  const html=renderToStaticMarkup(<EvidenceList evidence={evidence} sources={[source]} publication="publicacao"/>);
- assert.match(html,/Documento primário pendente de identificação/);
- assert.match(html,/bnccs-pa-ef\.json/);
+ assert.match(html,/O documento original ainda não foi identificado/);
+ assert.match(html,/<details><summary>Referência no catálogo<\/summary>.*bnccs-pa-ef\.json.*<\/details>/s);
  assert.doesNotMatch(html,/href=/);
 });
 

@@ -62,7 +62,7 @@ async function handle(request:Request,context:Context){
      return new Response(body,{headers:{...headers,'Content-Type':result.mime_type,'Content-Disposition':`attachment; filename="${result.filename.replace(/[^a-zA-Z0-9._-]/g,'_')}"`,'X-Content-SHA256':checksum,'X-Data-Publication':result.publication,'Cache-Control':'public, max-age=31536000, immutable','X-Content-Type-Options':'nosniff'}});
     }
     const result=job.result as Record<string,unknown>|null;
-    return jsonResponse(request,{id:job.id,status:job.status,progress:job.progress,error:job.error?'Falha no processamento. Solicite novamente ou informe este identificador.':null,publication:result?.publication??job.publication,sha256:result?.sha256??null,size:result?.size??null,record_count:result?.record_count??null,download_url:job.status==='succeeded'?`/api/v1/exportacoes/${job.id}/arquivo`:null},200,headers);
+    return jsonResponse(request,{id:job.id,status:job.status,progress:job.progress,error:job.error?'Falha no processamento. Solicite novamente ou informe este identificador.':null,publication:result?.publication??job.publication,sha256:result?.sha256??null,size:result?.size??null,record_count:result?.record_count??null,download_url:job.status==='succeeded'?`/api/v1/exportacoes/${job.id}/arquivo`:null},200,{...headers,'Cache-Control':'no-store'});
    }
    throw new HttpError(405,'METHOD_NOT_ALLOWED','Método não permitido para esta operação.');
   }

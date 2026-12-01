@@ -23,7 +23,7 @@ test('AL review draft pointers match the reader and render with their pending st
   }},'private-review-publication',target);
   assert.equal(calls,1);assert.deepEqual(result.items,[block]);assert.equal(result.has_more,false);
   const html=renderToStaticMarkup(createElement(DocumentaryContext,{items:result.items,hasMore:false,publication:'private-review-publication',sources:[]}));
-  assert.match(html,/Conferência documental pendente/);
+  assert.match(html,/aguarda conferência na fonte/);
   assert.ok(html.includes('publication=private-review-publication'));
   assert.ok(html.includes('Página PDF 83'));
  }

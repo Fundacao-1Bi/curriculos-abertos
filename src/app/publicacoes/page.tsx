@@ -1,6 +1,43 @@
 import Link from 'next/link';
 import { listPublications } from '@/domain/service';
-import { Heading, Badge, Notice, DataTable, rows, string, date, format, queryFrom, url, type SearchParams } from '@/components/view';
-export const dynamic='force-dynamic';
-export const metadata={title:'Publicações e versões'};
-export default async function Publications({searchParams}:{searchParams:SearchParams}){const query=await queryFrom(searchParams);const result=await listPublications(query);return <><Heading eyebrow="Memória / Publicações dos dados" title="Uma versão para cada consulta."><p>Snapshots imutáveis preservam os dados e o histórico do projeto. Edição oficial, revisão da extração, revisão dos vínculos, schema e API são versões distintas.</p></Heading><Notice title="Histórico do projeto, com autoria explícita">Correções de transcrição não representam alterações feitas pela secretaria. A primeira publicação não cria um histórico oficial anterior que não foi coletado. Mudanças de vínculos preservam a origem e o tipo real de revisão.</Notice><section className="section">{rows(result.data).map(p=><article className="detail-block" key={String(p.id)}><div className="learning-meta"><Badge>{p.is_default?'Publicação padrão':'Publicação preservada'}</Badge><span>{date(p.created_at)}</span></div><h2><code>{string(p.id)}</code></h2><dl className="metadata-grid"><div><dt>Itens</dt><dd>{format(p.item_count)}</dd></div><div><dt>Fontes</dt><dd>{format(p.source_count)}</dd></div><div><dt>Relações</dt><dd>{format(p.relation_count)}</dd></div><div><dt>Schema</dt><dd>{string(p.schema_version)}</dd></div><div><dt>Extração</dt><dd>{string(p.extraction_revision)}</dd></div><div><dt>Mapeamentos</dt><dd>{string(p.mapping_revision)}</dd></div></dl><div className="toolbar"><Link className="button" href={url('/buscar',{publication:p.id})}>Consultar esta versão ↗</Link><Link className="button secondary" href={url('/downloads',{publication:p.id})}>Baixar snapshot ↓</Link><Link className="button secondary" href={url('/analises',{publication:p.id})}>Cobertura desta versão</Link></div><h3>Mudanças desta publicação</h3>{Array.isArray(p.changelog)&&p.changelog.length?<DataTable data={p.changelog} caption={'Alterações em '+string(p.id)}/>:<p className="muted">{string(p.changelog,'Primeira carga ou alterações não descritas. Consulte o manifesto e as revisões da extração.')}</p>}</article>)}</section></>}
+import { Heading, date, format, rows, queryFrom, url, type SearchParams } from '@/components/view';
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Edições do catálogo' };
+
+export default async function Publications({ searchParams }: { searchParams: SearchParams }) {
+  const query = await queryFrom(searchParams);
+  const result = await listPublications(query);
+
+  return <>
+    <Heading title="Edições do catálogo">
+      <p>Cada edição reúne os dados disponíveis em uma data. Guarde o identificador da edição para citar uma consulta ou repetir uma análise.</p>
+    </Heading>
+    {rows(result.data).map(p => {
+      const edition = { publication: String(p.id) };
+      const changes = rows(p.changelog).map(change => change.description ?? change.reason).filter((value): value is string => typeof value === 'string' && value.length > 0);
+      const created = p.created_at instanceof Date ? p.created_at.toISOString() : p.created_at;
+      return <article className="detail-block" id={'edicao-' + edition.publication} key={edition.publication}>
+        <h2>Edição de {date(created)}</h2>
+        <p>{query.publication === edition.publication && <strong>Edição selecionada · </strong>}{p.is_default ? 'Edição padrão · ' : ''}<code>{edition.publication}</code></p>
+        <p>{format(p.item_count)} registros · {format(p.source_count)} fontes · {format(p.relation_count)} relações</p>
+        <div className="toolbar">
+          <Link className="button" href={url('/buscar', edition)}>Consultar edição</Link>
+          <Link href={url('/downloads', edition)}>Baixar dados</Link>
+          <Link href={url('/analises', edition)}>Ver cobertura</Link>
+        </div>
+        <details>
+          <summary>Histórico e informações da edição</summary>
+          {changes.length > 0 && <ul>{changes.map((description, i) => <li key={i}>{description}</li>)}</ul>}
+          <dl className="metadata-grid">
+            <div><dt>Esquema dos dados</dt><dd>{String(p.schema_version)}</dd></div>
+            <div><dt>Versão da extração</dt><dd>{String(p.extraction_revision)}</dd></div>
+            <div><dt>Versão dos vínculos</dt><dd>{String(p.mapping_revision)}</dd></div>
+          </dl>
+          <a href={url('/api/v1/publicacoes', edition)}>Consultar metadados das edições em JSON</a>
+        </details>
+      </article>;
+    })}
+    {!result.data.length && <p className="empty">Ainda não há edições disponíveis.</p>}
+  </>;
+}

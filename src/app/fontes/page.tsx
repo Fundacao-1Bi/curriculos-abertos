@@ -1,9 +1,75 @@
 import Link from 'next/link';
-import {SourceLinks,SourceProvenance} from '@/components/source-provenance';
+import { SourceLinks, SourceProvenance } from '@/components/source-provenance';
+import { date, Heading, label, Pagination, queryFrom, string, url, type SearchParams } from '@/components/view';
 import { listSources } from '@/domain/service';
 import { UFS } from '@/shared/contracts';
 import { sourceFilterFormKey } from '@/shared/filter-form';
-import { Heading, Publication, Badge, Notice, Empty, Pagination, rows, string, label, date, queryFrom, url, type SearchParams } from '@/components/view';
-export const dynamic='force-dynamic';
-export const metadata={title:'Fontes e documentos'};
-export default async function Sources({searchParams}:{searchParams:SearchParams}){const query=await queryFrom(searchParams);const result=await listSources(query);const fixed={...query,publication:result.publication};return <><Heading eyebrow="Proveniência / Documentos" title="Toda consulta começa na fonte."><p>Documentos consultados, edições identificadas e trilha de aquisição. A data de coleta não comprova vigência do referencial.</p></Heading><Publication id={result.publication}/><form key={sourceFilterFormKey(query,result.publication)} className="toolbar" role="search"><input type="hidden" name="publication" value={result.publication}/>{query.stage?<input type="hidden" name="stage" value={query.stage}/>:null}<label>UF / referência<select name="uf" defaultValue={query.uf??''}><option value="">Todas</option><option value="BR">BNCC · Nacional</option>{Object.entries(UFS).map(([uf,name])=><option key={uf} value={uf}>{uf} · {name}</option>)}</select></label><label>Título ou órgão<input name="q" defaultValue={query.q}/></label><button type="submit">Filtrar fontes</button></form><Notice title="Direitos e redistribuição">O código do projeto e as anotações produzidas por ele têm condições próprias. Documentos e redações curriculares de terceiros conservam os direitos de seus titulares. A disponibilidade pública de uma fonte não atribui ao projeto autorização para relicenciá-la ou redistribuir o PDF.</Notice><section className="section">{rows(result.data).length?<div className="source-grid">{rows(result.data).map(s=><article className="source-card" key={String(s.id)} id={String(s.id)}><div className="learning-meta"><Badge>{string(s.uf)}</Badge><span>{label(string(s.document_type))}</span><Badge>{label(string(s.status))}</Badge></div><h2>{string(s.title)}</h2><p>{string(s.issuer)}</p>{s.publication_eligible===false||s.processing_scope==='private_research_only'?<Notice title="Material fora do corpus publicado">A fonte permanece inventariada e sua ausência não significa ausência curricular. {string(s.exclusion_reason??s.provenance_note,'A procedência ou as condições de inclusão ainda precisam ser confirmadas.')}</Notice>:null}<dl className="metadata-grid"><div><dt>Edição</dt><dd>{string(s.edition,'Não confirmada')}</dd></div><div><dt>Data do documento</dt><dd>{s.document_date?date(s.document_date):'Não confirmada'}</dd></div><div><dt>Homologação</dt><dd>{s.homologation_date?date(s.homologation_date):'Não confirmada'}</dd></div><div><dt>Aplicação</dt><dd>{string(s.application_period,'Não confirmada')}</dd></div><div><dt>Coleta</dt><dd>{s.collected_at?date(s.collected_at):'Não obtida'}</dd></div><div><dt>Etapas</dt><dd>{string(s.stages)}</dd></div></dl><p><strong>Partes normativas:</strong> {string(s.normative_parts,'Inventário pendente')}</p><p><strong>Condições conhecidas:</strong> {string(s.redistribution,'Não estabelecidas')}</p>{s.error?<p><strong>Pendência:</strong> {string(s.error)}</p>:null}<code className="checksum">SHA-256: {string(s.sha256,'Arquivo ainda não identificado por hash')}</code><SourceProvenance source={s} publication={result.publication}/><div className="source-links"><SourceLinks source={s}/><Link href={url('/buscar',{publication:result.publication,stage:query.stage,source_id:s.id})}>Registros extraídos →</Link></div></article>)}</div>:<Empty publication={result.publication}>Nenhuma fonte corresponde aos filtros desta publicação.</Empty>}{result.page&&result.limit?<Pagination path="/fontes" query={fixed} total={result.total??rows(result.data).length} page={result.page} limit={result.limit}/>:null}</section></>}
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Fontes dos currículos' };
+
+export default async function Sources({ searchParams }: { searchParams: SearchParams }) {
+  const query = await queryFrom(searchParams);
+  const result = await listSources(query);
+  const { publication, data } = result;
+  const fixed = { ...query, publication };
+
+  return <>
+    <Heading title="Fontes dos currículos">
+      <p>Encontre o documento de origem de uma aprendizagem, consulte sua edição e confira as condições de uso.</p>
+    </Heading>
+    <form key={sourceFilterFormKey(query, publication)} className="toolbar" role="search">
+      <input type="hidden" name="publication" value={publication}/>
+      {query.edition && <input type="hidden" name="edition" value={query.edition}/>}
+      <label>Estado ou referência nacional
+        <select name="uf" defaultValue={query.uf ?? ''}>
+          <option value="">Todos</option><option value="BR">BNCC</option>
+          {Object.entries(UFS).map(([uf, name]) => <option key={uf} value={uf}>{name}</option>)}
+        </select>
+      </label>
+      <label>Etapa
+        <select name="stage" defaultValue={query.stage ?? ''}>
+          <option value="">Todas</option>
+          {['EI', 'EF', 'EM'].map(stage => <option key={stage} value={stage}>{label(stage)}</option>)}
+        </select>
+      </label>
+      <label>Título ou órgão responsável<input type="search" name="q" defaultValue={query.q}/></label>
+      <button type="submit">Buscar fontes</button>
+      {(query.uf || query.q || query.stage || query.edition) && <Link href={url('/fontes', { publication })}>Limpar filtros</Link>}
+    </form>
+    {data.length ? <section className="source-grid" aria-label="Fontes encontradas">
+      {data.map(source => {
+        const excluded = source.publication_eligible === false || source.processing_scope === 'private_research_only';
+        return <article className="source-card" key={source.id} id={source.id}>
+          <div className="learning-meta">
+            <span>{source.uf === 'BR' ? 'Referência nacional' : UFS[source.uf]}</span>
+            {source.stages.map(stage => <span key={stage}>{label(stage)}</span>)}
+          </div>
+          <h2>{source.title}</h2>
+          <p>{source.issuer}{source.edition ? ' · ' + source.edition : ''}</p>
+          {source.primary_document === false && <p>O documento original deste registro ainda não foi identificado.</p>}
+          {excluded && <p>Esta fonte está catalogada. Seus registros estão fora desta edição.</p>}
+          <div className="source-links">
+            <SourceLinks source={source}/>
+            {!excluded && <Link href={url('/buscar', { publication, stage: query.stage, source_id: source.id })}>Ver registros desta fonte</Link>}
+          </div>
+          <details className="source-provenance">
+            <summary>Dados da fonte e condições de uso</summary>
+            <dl className="metadata-grid">
+              <div><dt>Edição</dt><dd>{string(source.edition, 'Não informada')}</dd></div>
+              {source.document_date && <div><dt>Data do documento</dt><dd>{date(source.document_date)}</dd></div>}
+              {source.homologation_date && <div><dt>Homologação</dt><dd>{date(source.homologation_date)}</dd></div>}
+              <div><dt>Período de aplicação</dt><dd>{string(source.application_period, 'Não confirmado')}</dd></div>
+              {source.collected_at && <div><dt>Data de consulta</dt><dd>{date(source.collected_at)}</dd></div>}
+              {source.normative_parts?.length > 0 && <div><dt>Partes normativas</dt><dd>{string(source.normative_parts)}</dd></div>}
+            </dl>
+            <p>{string(source.redistribution, 'Consulte o órgão responsável pelas condições de uso deste documento.')}</p>
+            <SourceProvenance source={source} publication={publication}/>
+            {source.sha256 && <p className="checksum">SHA-256 <code>{source.sha256}</code></p>}
+          </details>
+        </article>;
+      })}
+    </section> : <p className="empty">Nenhuma fonte encontrada. <Link href={url('/fontes', { publication })}>Ver todas as fontes</Link></p>}
+    {result.page && result.limit && <Pagination path="/fontes" query={fixed} total={result.total ?? data.length} page={result.page} limit={result.limit}/>}
+  </>;
+}

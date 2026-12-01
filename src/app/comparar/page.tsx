@@ -2,10 +2,82 @@ import Link from 'next/link';
 import { compare, listPublications, listCurricula } from '@/domain/service';
 import { comparisonColumnFilters } from '@/domain/comparison-filters';
 import { UFS } from '@/shared/contracts';
-import { Heading, Publication, Notice, LearningCard, Empty, row, rows, string, format, queryFrom, url, type SearchParams } from '@/components/view';
+import { Heading, Publication, LearningCard, Empty, row, rows, string, format, queryFrom, url, type SearchParams } from '@/components/view';
 import { ShareButton, PrintButton, ExportButton } from '@/components/actions';
 import { TextDiffPicker } from '@/components/diff';
 import { CompareControls } from '@/components/compare-controls';
-export const dynamic='force-dynamic';
-export const metadata={title:'Comparar currículos'};
-export default async function Compare({searchParams}:{searchParams:SearchParams}){const query=await queryFrom(searchParams);const selected=[query.uf1,query.uf2,query.uf3].filter((u):u is string=>typeof u==='string'&&u in UFS);const ufs=Array.from(new Set(selected));const publications=await listPublications(query);const fixed={...query,publication:publications.publication};const curricula=await listCurricula({...fixed,limit:100});const curriculaMap:Record<string,string>={};for(const i of [1,2,3])if(typeof query['uf'+i]==='string'&&typeof query['curriculum'+i]==='string'&&query['curriculum'+i])curriculaMap[String(query['uf'+i])]=String(query['curriculum'+i]);const result=ufs.length>=2?await compare({...fixed,ufs,curricula:curriculaMap}):null;const data=row(result?.data);const columns=rows(data.columns);const comparisonViewKey=JSON.stringify([fixed.publication,...['uf1','uf2','uf3','curriculum1','curriculum2','curriculum3','q','stage','component','year','limit'].map(key=>query[key]??(key==='limit'?10:''))]);return <><Heading eyebrow="Comparador / Dois ou três territórios" title="Leia os currículos lado a lado."><p>Escolha qualquer combinação de UFs e ajuste o recorte. As fontes e versões acompanham cada redação.</p></Heading><Publication id={fixed.publication}/><CompareControls key={comparisonViewKey} query={query} publication={fixed.publication} curricula={rows(curricula.data).map(c=>({id:String(c.id),uf:String(c.uf),title:string(c.title),edition:c.edition?String(c.edition):null}))}/>{selected.length!==ufs.length?<p role="alert" className="notice">Escolha UFs diferentes para comparar.</p>:null}{result?<><div className="toolbar"><ShareButton publication={result.publication}/><PrintButton/><ExportButton query={{...fixed,view:'comparison',ufs:ufs.join(','),curricula:curriculaMap}} format="json"/></div><Notice title="Comparação documental">{string(data.methodology,'Referência nacional comum e igualdade de código não comprovam equivalência entre aprendizagens locais.')} {data.comparable===false?string(data.reason,'O recorte selecionado não tem organização comparável. Ajuste os filtros e consulte as fontes.'):''}</Notice><section className="section"><div className="compare-grid" style={{'--cols':columns.length||2} as React.CSSProperties}>{columns.map(c=><section className="compare-column" key={String(c.uf)}><h2>{string(c.uf)} <span className="muted">{string(c.name)}</span></h2><p className="column-summary">{format(c.total)} item(ns) no recorte · {rows(c.sources).length} fonte(s) associada(s)</p>{rows(c.items).length?rows(c.items).map(item=><LearningCard key={String(item.id)} item={item} publication={result.publication}/>):<Empty publication={result.publication}>Este recorte não tem itens estruturados disponíveis para esta UF. Confira a cobertura documental.</Empty>}{Number(c.total)>rows(c.items).length?<Link href={url('/buscar',{...comparisonColumnFilters(fixed,result.publication,String(c.uf),curriculaMap),page:1})}>Consultar todos os {format(c.total)} itens →</Link>:null}</section>)}</div></section><section className="section"><h2>Referências nacionais em comum</h2><p className="muted" style={{marginTop:'1rem'}}>A relação compartilhada é apresentada com seu alcance. A união de candidatos não comprova cobertura integral.</p>{rows(data.shared_references).length?rows(data.shared_references).map((r,i)=><details key={i}><summary>{string(r.code??r.national_id??r.item_id??r.id,'Referência '+(i+1))}</summary><div><p>{string(r.text,'Confira os itens e as evidências desta referência.')}</p>{r.national_id||r.item_id?<Link href={url('/panorama/'+encodeURIComponent(string(r.national_id??r.item_id)),fixed)}>Abrir panorama nacional ↗</Link>:null}<pre>{JSON.stringify(r,null,2)}</pre></div></details>):<p className="muted">Nenhuma referência compartilhada localizada neste recorte processado.</p>}</section>{columns.length>=2?<section className="section"><h2>Diferenças de redação</h2><p className="muted" style={{margin:'1rem 0'}}>Selecione explicitamente dois itens exibidos para marcar suas diferenças textuais. Esta seleção é uma inspeção de redação e não afirma correspondência pedagógica. As fontes e os textos completos permanecem nas fichas.</p><TextDiffPicker key={comparisonViewKey} items={columns.flatMap(c=>rows(c.items).map(i=>({id:String(i.id),uf:String(c.uf),code:i.code?String(i.code):null,text:String(i.text)})))}/></section>:null}</>:<section className="section"><Notice title="Comece pela seleção">Selecione duas ou três UFs diferentes. Você pode comparar todo o conteúdo disponível ou escolher uma etapa, componente e ano documentado.</Notice></section>}</>}
+import { linkedLearnings } from '@/components/linked-learnings';
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Comparar currículos' };
+
+export default async function Compare({ searchParams }: { searchParams: SearchParams }) {
+  const query = await queryFrom(searchParams);
+  const selected = [query.uf1, query.uf2, query.uf3].filter((uf): uf is string => typeof uf === 'string' && Object.hasOwn(UFS, uf));
+  const ufs = [...new Set(selected)];
+  const publications = await listPublications(query);
+  const fixed = { ...query, publication: publications.publication };
+  const curricula = await listCurricula({ publication: fixed.publication, limit: 100 });
+  const curriculaMap: Record<string, string> = {};
+  for (const i of [1, 2, 3]) {
+    const uf = query['uf' + i];
+    const curriculum = query['curriculum' + i];
+    if (typeof uf === 'string' && typeof curriculum === 'string' && curriculum) curriculaMap[uf] = curriculum;
+  }
+  const result = ufs.length >= 2 ? await compare({ ...fixed, ufs, curricula: curriculaMap }) : null;
+  const data = row(result?.data);
+  const columns = rows(data.columns);
+  const references = rows(data.shared_references);
+  const national = await linkedLearnings(references.map(ref => String(ref.item_id)), fixed.publication);
+  const comparisonViewKey = JSON.stringify([fixed.publication, ...['uf1', 'uf2', 'uf3', 'curriculum1', 'curriculum2', 'curriculum3', 'q', 'stage', 'component', 'year', 'limit'].map(key => query[key] ?? (key === 'limit' ? 10 : ''))]);
+  const displayedItems = columns.flatMap(column => rows(column.items).map(item => ({
+    id: String(item.id), uf: String(column.uf), code: item.code ? String(item.code) : null, text: String(item.text),
+  })));
+
+  return <>
+    <Heading title="Comparar currículos"><p>Escolha duas ou três UFs para ler seus textos lado a lado.</p></Heading>
+    <CompareControls key={comparisonViewKey} query={query} publication={fixed.publication}
+      curricula={rows(curricula.data).map(c => ({ id: String(c.id), uf: String(c.uf), title: string(c.title), edition: c.edition ? String(c.edition) : null }))} />
+    {selected.length !== ufs.length && <p role="alert" className="notice">Escolha UFs diferentes para comparar.</p>}
+    {result && <>
+      <div className="toolbar">
+        <ShareButton publication={result.publication} /><PrintButton />
+        <ExportButton query={{ ...fixed, view: 'comparison', ufs: ufs.join(','), curricula: curriculaMap }} format="json" />
+      </div>
+      <section className="section" aria-label="Resultados da comparação">
+        <div className="compare-grid" style={{ '--cols': columns.length || 2 } as React.CSSProperties}>
+          {columns.map(column => {
+            const items = rows(column.items);
+            const total = Number(column.total);
+            const columnQuery = comparisonColumnFilters(fixed, result.publication, String(column.uf), curriculaMap);
+            return <section className="compare-column" key={String(column.uf)}>
+              <h2>{string(column.name)}</h2>
+              <p className="column-summary">{format(total)} {total === 1 ? 'registro' : 'registros'}</p>
+              {items.length ? items.map(item =>
+                <LearningCard key={String(item.id)} item={item} publication={result.publication} query={columnQuery} />
+              ) : <Empty publication={result.publication}>A busca não encontrou registros desta UF com os filtros selecionados.</Empty>}
+              {total > items.length && <Link href={url('/buscar', { ...columnQuery, page: 1 })}>Ver todos os registros de {string(column.uf)}</Link>}
+            </section>;
+          })}
+        </div>
+      </section>
+      <section className="section"><h2>Referências da BNCC em comum</h2>
+        {references.length ? <>
+          <p>Os textos exibidos remetem às referências abaixo. O vínculo pode indicar uma citação, uma interpretação ou uma sugestão de correspondência.</p>
+          {references.map(ref => {
+            const id = String(ref.item_id);
+            const item = national.get(id);
+            return <details key={id}><summary>{item?.code || item?.text || id} · {string(ref.ufs)}</summary><div>
+              {item?.code && <p>{item.text}</p>}
+              <Link href={url('/panorama/' + encodeURIComponent(id), { publication: result.publication })}>Ver vínculos por UF</Link>
+            </div></details>;
+          })}
+        </> : <p className="muted">Os registros exibidos não têm referências da BNCC em comum no catálogo.</p>}
+      </section>
+      {displayedItems.length >= 2 && <section className="section"><h2>Diferenças de redação</h2>
+        <TextDiffPicker key={comparisonViewKey} items={displayedItems} />
+      </section>}
+    </>}
+    <Publication id={fixed.publication} />
+  </>;
+}

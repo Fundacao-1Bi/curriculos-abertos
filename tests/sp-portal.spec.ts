@@ -56,28 +56,34 @@ test('portal SP: catálogo, estrutura, aprendizagem, fontes, busca, teclado, ace
   );
 
   await page.goto(new URL(`/?publication=${encodeURIComponent(saved.publication)}`, base).toString());
-  await expect(page.getByRole('heading', { name: /Os currículos/ })).toBeVisible();
-  await expect(page.getByText(saved.publication, { exact: true }).first()).toBeVisible();
+  const homeSearch = page.getByRole('search');
+  await expect(homeSearch.getByRole('button', { name: 'Buscar' })).toBeVisible();
+  await expect(homeSearch.locator('input[name="publication"]')).toHaveValue(saved.publication);
   const homeA11y = await accessibility(page);
   await page.screenshot({ path: screenshot('catalog') });
 
-  const spLink = page.locator(`a[href="${saved.uf_path}"]`);
+  const spLink = page.getByRole('region', { name: 'Currículos por estado' }).getByRole('link', { name: 'São Paulo', exact: true });
+  await expect(spLink).toHaveAttribute('href', saved.uf_path);
   await expect(spLink).toBeVisible();
   await spLink.focus();
   expect(await spLink.evaluate((element) => element === document.activeElement)).toBe(true);
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL((url) => url.pathname === '/ufs/SP' && url.searchParams.get('publication') === saved.publication);
   await expect(page.getByRole('heading', { name: 'São Paulo', exact: true })).toBeVisible();
-  const sourceStat = page.locator('main .stats .stat').filter({ hasText: 'fontes inventariadas' });
-  await expect(sourceStat).toHaveCount(1);
-  await expect(sourceStat.locator('strong')).toHaveText('5');
-  await expect(sourceStat.locator('span')).toHaveText('fontes inventariadas');
+  const sourcesLink = page.getByRole('link', { name: 'Ver 5 fontes' });
+  await expect(sourcesLink).toBeVisible();
+  const sourcesUrl = new URL((await sourcesLink.getAttribute('href'))!, base);
+  expect(sourcesUrl.pathname).toBe('/fontes');
+  expect(sourcesUrl.searchParams.get('uf')).toBe('SP');
+  expect(sourcesUrl.searchParams.get('publication')).toBe(saved.publication);
   const ufA11y = await accessibility(page);
   await page.screenshot({ path: screenshot('uf') });
 
   await page.goto(new URL(saved.curriculum_path, base).toString());
   await expect(page.getByRole('heading', { name: saved.curriculum_title, exact: true })).toBeVisible();
-  await expect(page.locator('main')).toContainText(saved.publication);
+  const pinnedSearch = page.getByRole('link', { name: 'Buscar neste currículo' });
+  await expect(pinnedSearch).toBeVisible();
+  expect(new URL((await pinnedSearch.getAttribute('href'))!, base).searchParams.get('publication')).toBe(saved.publication);
   const structureSearch = page.getByRole('searchbox', { name: 'Buscar na estrutura' });
   if (await structureSearch.count()) {
     await structureSearch.fill('');
@@ -90,8 +96,8 @@ test('portal SP: catálogo, estrutura, aprendizagem, fontes, busca, teclado, ace
 
   const generalSearch = `/buscar?publication=${encodeURIComponent(saved.publication)}&uf=SP&stage=EF&limit=5`;
   await page.goto(new URL(generalSearch, base).toString());
-  await expect(page.getByRole('heading', { name: 'Encontre uma aprendizagem.' })).toBeVisible();
-  const next = page.getByRole('link', { name: 'Próxima →' });
+  await expect(page.getByRole('search').getByLabel('Etapa', { exact: true })).toHaveValue('EF');
+  const next = page.getByRole('link', { name: /Próxima/ });
   await expect(next).toBeVisible();
   await next.focus();
   await page.keyboard.press('Enter');
@@ -99,7 +105,7 @@ test('portal SP: catálogo, estrutura, aprendizagem, fontes, busca, teclado, ace
   expect(new URL(page.url()).searchParams.get('publication')).toBe(saved.publication);
   expect(new URL(page.url()).searchParams.get('uf')).toBe('SP');
   expect(new URL(page.url()).searchParams.get('stage')).toBe('EF');
-  for (const card of await page.locator('.learning-card').all()) await expect(card).toContainText('SP');
+  for (const card of await page.locator('.learning-card').all()) await expect(card).toContainText('São Paulo');
   const paginationA11y = await accessibility(page);
   await page.screenshot({ path: screenshot('pagination') });
 
@@ -113,14 +119,14 @@ test('portal SP: catálogo, estrutura, aprendizagem, fontes, busca, teclado, ace
   await expect(itemLink).toBeVisible();
   await itemLink.click();
   await expect(page).toHaveURL((url) => url.pathname === `/aprendizagens/${encodeURIComponent(saved.learning_id)}` && url.searchParams.get('publication') === saved.publication);
-  await expect(page.locator('.detail-text')).toHaveText(saved.learning_text);
+  await expect(page.locator('.detail-text').first()).toHaveText(saved.learning_text);
   await expect(page.locator('.evidence-list .evidence').first()).toContainText(saved.source_title);
   expect(await page.locator('.evidence-list .evidence').count()).toBeGreaterThan(0);
   const learningA11y = await accessibility(page);
   await page.screenshot({ path: screenshot('learning-evidence') });
 
   await page.goto(new URL(`/fontes?publication=${encodeURIComponent(saved.publication)}&uf=SP#${encodeURIComponent(saved.source_id)}`, base).toString());
-  await expect(page.getByRole('heading', { name: 'Toda consulta começa na fonte.' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: /Fontes/i })).toBeVisible();
   for (const title of saved.source_titles) await expect(page.locator('main')).toContainText(title);
   await expect(page.locator(`#${saved.source_id}`)).toContainText(saved.source_title);
   const sourceA11y = await accessibility(page);

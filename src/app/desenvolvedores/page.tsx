@@ -1,15 +1,83 @@
 import Link from 'next/link';
-import { listPublications, searchLearnings } from '@/domain/service';
-import { Heading, Publication, Notice, rows, queryFrom, url, type SearchParams } from '@/components/view';
-export const dynamic='force-dynamic';
-export const metadata={title:'API e MCP para desenvolvedores'};
-function configuredPublicUrl(){const parsed=new URL(process.env.PUBLIC_URL??'http://localhost:3000');if(!['http:','https:'].includes(parsed.protocol)||parsed.username||parsed.password)throw new Error('PUBLIC_URL deve ser uma URL pública http(s) sem credenciais.');return parsed.origin;}
-function configuredLimit(name:string,fallback:number){const value=Number(process.env[name]??fallback);return Number.isSafeInteger(value)&&value>0?value.toLocaleString('pt-BR'):'configuração inválida (operação indisponível)';}
-const endpoints=[['GET','/ufs','Catálogo das UFs'],['GET','/redes','Jurisdições e âmbito'],['GET','/curriculos','Referenciais e edições'],['GET','/curriculos/{id}','Metadados do currículo'],['GET','/curriculos/{id}/estrutura','Estrutura curricular'],['GET','/aprendizagens','Busca e filtros'],['GET','/aprendizagens/{id}','Ficha de aprendizagem'],['POST','/aprendizagens/consulta-lote','Consulta de até 100 IDs'],['GET','/correspondencias','Relações e revisões'],['GET','/bncc/aprendizagens/{id}/panorama','Visão das 27 UFs'],['POST','/comparacoes','Comparar duas ou três UFs'],['GET','/analises','Indicadores e denominadores'],['GET','/cobertura','Disponibilidade editorial'],['GET','/fontes','Fontes e proveniência'],['GET','/fontes/{id}','Documento e edição'],['GET','/publicacoes','Snapshots e revisões'],['POST','/exportacoes','Solicitar exportação'],['GET','/exportacoes/{id}','Progresso e download'],['GET','/openapi.json','Contrato OpenAPI']];
-export default async function Developers({searchParams}:{searchParams:SearchParams}){const query=await queryFrom(searchParams);const publications=await listPublications(query);const example=await searchLearnings({publication:publications.publication,limit:1});const item=rows(example.data)[0];const pub=publications.publication;const publicUrl=configuredPublicUrl();const limits={read:configuredLimit('PUBLIC_RATE_LIMIT',600),exports:configuredLimit('EXPORT_RATE_LIMIT',30),contributions:configuredLimit('CONTRIBUTION_RATE_LIMIT',10)};return <><Heading eyebrow="Integração / API REST & MCP" title="Um corpus. Vários caminhos."><p>O portal, a API e o servidor MCP usam os mesmos serviços e snapshots. Leitura pública sem cadastro e sem chave paga de modelo.</p></Heading><Publication id={pub}/><div className="toolbar"><Link className="button" href={url('/desenvolvedores/openapi',{publication:pub})}>Explorar OpenAPI ↗</Link><a className="button secondary" href="/api/v1/openapi.json">OpenAPI JSON ↓</a><Link className="button secondary" href={url('/downloads',{publication:pub})}>Baixar dados e manifesto ↓</Link></div><Notice title="IDs e versões são o contrato">Um código de habilidade pode existir em várias fontes e edições. Use o identificador canônico para integrar registros e fixe <code>publication</code> em toda uma jornada, incluindo paginação e exportação.</Notice><div className="prose"><h2>Comece pela API</h2><p>Prefixo: <code>/api/v1</code>. Os filtros podem ser combinados: <code>publication</code>, <code>uf</code>, <code>q</code>, <code>stage</code>, <code>component</code>, <code>year</code>, <code>kind</code>, <code>curriculum</code> e <code>edition</code>. Busca por código prioriza correspondências exatas, preservando o código original na resposta.</p><span className="code-label">Exemplos com a publicação instalada</span><pre>{`curl '${publicUrl}/api/v1/publicacoes'\ncurl '${publicUrl}/api/v1/aprendizagens?publication=${encodeURIComponent(pub)}&limit=25'${item?`\ncurl '${publicUrl}/api/v1/aprendizagens/${encodeURIComponent(String(item.id))}?publication=${encodeURIComponent(pub)}'`:''}\ncurl -X POST '${publicUrl}/api/v1/comparacoes' \\\n  -H 'Content-Type: application/json' \\\n  -d '{"ufs":["SP","ES"],"publication":"${pub}"}'`}</pre><h2>Operações disponíveis</h2><p>Use o contrato OpenAPI para consultar schemas, entradas, limites e respostas de erro. Os caminhos com <code>{'{id}'}</code> exigem um identificador canônico real.</p><div className="table-scroll" tabIndex={0} role="region" aria-label="Operações da API"><table><caption>API REST v1</caption><thead><tr><th>Método</th><th>Caminho</th><th>Operação</th></tr></thead><tbody>{endpoints.map(([method,path,description])=><tr key={path+method}><td><code>{method}</code></td><td>{method==='GET'&&!path.includes('{')?<a href={url('/api/v1'+path,{publication:pub})}><code>{path}</code></a>:<code>{path}</code>}</td><td>{description}</td></tr>)}</tbody></table></div><h2>Paginação, limites e erros</h2><p>Limites efetivos desta instalação: <strong>{limits.read} requisições por minuto</strong> para leitura da API e, separadamente, para o transporte MCP; <strong>{limits.exports} solicitações de exportação por minuto</strong>; <strong>{limits.contributions} contribuições por hora</strong>. {process.env.TRUST_PROXY==='true'?'Os limites são aplicados por cliente identificado pela instalação.':'Os limites são compartilhados entre os clientes da instância, por categoria de operação.'} Quando um limite é atingido, a resposta 429 informa o tempo para tentar novamente em <code>Retry-After</code>.</p><p>O tamanho padrão de página é 25, com máximo de 100. Lotes aceitam até 100 IDs, e comparações aceitam duas ou três UFs diferentes. As respostas informam <code>publication</code>, contagem e continuação quando aplicável. Ao continuar, preserve os filtros e a publicação retornada na primeira página.</p><pre>{`const initial = new URL('/api/v1/aprendizagens', '${publicUrl}');\ninitial.searchParams.set('publication', '${pub}');\ninitial.searchParams.set('limit', '25');\nlet next = initial.href;\nwhile (next) {\n  const response = await fetch(next);\n  const result = await response.json();\n  if (!response.ok) throw new Error(JSON.stringify(result.error));\n  for (const item of result.data) console.log(item.id, item.code);\n  next = result.next ? new URL(result.next, '${publicUrl}').href : '';\n}`}</pre><p>Resultado vazio, ID inexistente, entrada inválida e falha temporária são situações distintas. As respostas de erro incluem identificador de requisição para investigação. Em lotes, cada entrada conserva sua situação individual.</p><h2>MCP interoperável</h2><p>Transporte remoto: <code>Streamable HTTP</code>, endpoint <code>/mcp</code>. O serviço é somente de leitura e oferece descoberta de currículos, busca, consultas individuais e em lote, relações, panorama, comparação, análises, fontes, cobertura e publicações.</p><span className="code-label">Cliente com transporte HTTP</span><pre>{`{
-  "mcpServers": {
-    "curriculos-abertos": {
-      "url": "${publicUrl}/mcp"
-    }
+import { listPublications } from '@/domain/service';
+import { Heading, queryFrom, url, type SearchParams } from '@/components/view';
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'API e MCP' };
+
+function configuredPublicUrl() {
+  const parsed = new URL(process.env.PUBLIC_URL ?? 'http://localhost:3000');
+  if (!['http:', 'https:'].includes(parsed.protocol) || parsed.username || parsed.password) {
+    throw new Error('PUBLIC_URL deve ser uma URL pública http(s) sem credenciais.');
   }
-}`}</pre><p>A sintaxe de configuração depende do host. O teste executável de interoperabilidade do repositório usa o SDK oficial e transporte real. Consulte o relatório de verificação para protocolo negociado, cliente e resultados efetivamente executados.</p><h2>Como interpretar as relações</h2><p><code>relation_type</code> descreve a relação. <code>origin</code> identifica declaração da fonte, regra documentada, interpretação editorial ou sugestão automática. <code>technical_validation_status</code>, <code>pedagogical_review_status</code> e <code>publication_status</code> são independentes. Revisores automatizados nunca são apresentados como pessoas ou homologação institucional.</p><p>Uma relação possui participantes com direção e alcance, podendo reunir vários itens locais e nacionais. Duas aprendizagens com a mesma referência nacional não são automaticamente equivalentes entre si.</p><h2>Proveniência e CASE</h2><p>Itens e associações têm IDs escopados e evidências com fonte, página, seção e trecho quando disponíveis. Isso permite correspondência conceitual com itens e associações do padrão CASE/1EdTech. O MVP não declara certificação nem implementação integral da interface CASE.</p><h2>Atualização e instalação</h2><p>A API v1 e o schema do snapshot têm versões próprias. A publicação padrão pode avançar; versões imutáveis continuam referenciáveis. Use <Link href={url('/publicacoes',{publication:pub})}>o catálogo de publicações</Link> para fixar uma versão e conferir seu changelog. <Link href={url('/downloads',{publication:pub})}>Downloads</Link> informam formato e direitos; a instalação autogerida é descrita no README e nos documentos operacionais do repositório.</p></div></>}
+  return parsed.origin;
+}
+
+function configuredLimit(name: string, fallback: number) {
+  const value = Number(process.env[name] ?? fallback);
+  return Number.isSafeInteger(value) && value > 0 ? value.toLocaleString('pt-BR') : 'indisponível';
+}
+
+export default async function Developers({ searchParams }: { searchParams: SearchParams }) {
+  const query = await queryFrom(searchParams);
+  const { publication } = await listPublications(query);
+  const origin = configuredPublicUrl();
+  const exampleUrl = url('/api/v1/aprendizagens', { publication, uf: 'SP', stage: 'EF', limit: 5 });
+  const limits = {
+    read: configuredLimit('PUBLIC_RATE_LIMIT', 600),
+    exports: configuredLimit('EXPORT_RATE_LIMIT', 30),
+    contributions: configuredLimit('CONTRIBUTION_RATE_LIMIT', 10),
+  };
+
+  return <>
+    <Heading title="API e MCP">
+      <p>Consulte o catálogo no seu aplicativo ou cliente MCP. O acesso à leitura é público e dispensa cadastro.</p>
+    </Heading>
+    <div className="prose">
+      <section>
+        <h2>Buscar aprendizagens pela API</h2>
+        <p>Este exemplo retorna até cinco registros do Ensino Fundamental de São Paulo. Acrescente <code>q</code> para buscar um termo ou código da BNCC.</p>
+        <pre><code>{`curl '${origin}${exampleUrl}'`}</code></pre>
+        <p><a href={exampleUrl}>Abrir o resultado em JSON</a> · <Link href={url('/desenvolvedores/openapi', { publication })}>Consultar a referência da API</Link></p>
+      </section>
+      <section>
+        <h2>Identificar registros e percorrer resultados</h2>
+        <p>Use <code>id</code> para identificar uma aprendizagem. O mesmo <code>code</code> pode aparecer em currículos diferentes. O parâmetro <code>publication</code> fixa a edição para que consultas e exportações usem os mesmos dados.</p>
+        <p>Os registros estão em <code>data</code>. A busca retorna 25 por página e aceita até 100 com <code>limit</code>. Quando houver outra página, siga o endereço de <code>next</code>, que conserva os filtros e a edição.</p>
+        <details>
+          <summary>Exemplo de paginação em JavaScript</summary>
+          <pre><code>{`let next = '${origin}${exampleUrl}';
+while (next) {
+  const response = await fetch(next);
+  const result = await response.json();
+  if (!response.ok) throw new Error(result.error.message);
+  for (const item of result.data) console.log(item.id, item.text);
+  next = result.next ? new URL(result.next, next).href : '';
+}`}</code></pre>
+        </details>
+      </section>
+      <section>
+        <h2>Conectar um cliente MCP</h2>
+        <p>Adicione <code>{origin}/mcp</code> como servidor remoto com transporte Streamable HTTP. As ferramentas permitem buscar aprendizagens, comparar currículos e consultar fontes.</p>
+        <details>
+          <summary>Exemplo de configuração</summary>
+          <pre><code>{JSON.stringify({ mcpServers: { 'curriculos-abertos': { url: origin + '/mcp' } } }, null, 2)}</code></pre>
+        </details>
+      </section>
+      <section>
+        <h2>Limites de uso</h2>
+        <ul>
+          <li>{limits.read} consultas por minuto para a API e {limits.read} para o MCP.</li>
+          <li>{limits.exports} pedidos de exportação por minuto.</li>
+          <li>{limits.contributions} contribuições por hora.</li>
+        </ul>
+        <p>{process.env.TRUST_PROXY === 'true' ? 'Os limites se aplicam por cliente.' : 'Os clientes desta instalação compartilham os limites de cada operação.'} Em caso de resposta HTTP 429, aguarde o intervalo indicado em <code>Retry-After</code>.</p>
+      </section>
+      <section>
+        <h2>Relações entre aprendizagens</h2>
+        <p><code>relation_type</code> descreve o vínculo. Consulte <code>origin</code> para saber se o documento o declara ou se a associação vem de uma regra, interpretação ou sugestão automática. O campo <code>pedagogical_review_status</code> informa se houve revisão pedagógica.</p>
+        <p><Link href={url('/publicacoes', { publication }) + '#edicao-' + encodeURIComponent(publication)}>Edições disponíveis</Link> · <Link href={url('/downloads', { publication })}>Baixar dados em CSV ou JSON</Link></p>
+      </section>
+    </div>
+  </>;
+}

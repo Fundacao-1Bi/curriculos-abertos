@@ -23,7 +23,7 @@ test('context presentation pins navigation and exposes evidence without calling 
  const found=await documentaryContext({query:async()=>({rows:many})},'p',item);
  assert.equal(found.items.length,50);assert.equal(found.has_more,true);
  const html=renderToStaticMarkup(createElement(DocumentaryContext,{items:[{...block,publication_status:'extracted_candidate',editorial_note:'Vínculo requer validação.'}],hasMore:true,publication:'publication-1',sources:[]}));
- assert.match(html,/Contexto documental associado/);assert.match(html,/não indica hierarquia/);assert.match(html,/Desdobramento da fonte/);
- assert.match(html,/Conferência documental pendente/);assert.match(html,/Vínculo requer validação/);assert.match(html,/publication=publication-1/);assert.match(html,/Página PDF 83/);assert.match(html,/primeiros 50/);
+ assert.match(html,/Contexto no documento/);assert.doesNotMatch(html,/hierarquia/i);assert.match(html,/Desdobramento da fonte/);
+ assert.match(html,/aguarda conferência na fonte/);assert.match(html,/Vínculo requer validação/);assert.match(html,/publication=publication-1/);assert.match(html,/Página PDF 83/);assert.match(html,/primeiros 50/);
  assert.equal(renderToStaticMarkup(createElement(DocumentaryContext,{items:[],hasMore:false,publication:'p',sources:[]})),'');
 });
