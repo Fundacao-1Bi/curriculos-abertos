@@ -1,5 +1,7 @@
 # Host de produção
 
+A produção migrou para o plano Lightsail de 4 GB. Consulte [o guia do Lightsail](LIGHTSAIL.md) para provisionamento, alertas, restauração e troca de DNS.
+
 O servidor usa Amazon Linux 2023, Docker Engine com Compose v2, Python 3, AWS CLI, OpenSSL e systemd. A administração passa pelo AWS Systems Manager. A entrada pública usa as portas 80 e 443 do Caddy. PostgreSQL e Next.js escutam no loopback do host. O banco, o worker e a aplicação compartilham a rede privada do Compose.
 
 ## Implantação

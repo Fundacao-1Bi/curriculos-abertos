@@ -1,0 +1,125 @@
+{
+  "verified_at": "2026-12-01T23:20:25.120470+00:00",
+  "public_url": "https://curriculos-abertos.fundacao1bi.com.br",
+  "app_revision": "ced5999383789c9f89b502f8187c4bef0305d6b8",
+  "catalogue": {
+    "publication": "ca-ebef7af757e97c7be441",
+    "records": 66877,
+    "states": 27,
+    "coverage_rows": 81,
+    "manifest_sha256": "ef1914dc9dc026970547e256891ea299d43668b36974690aa3bf1a9654781692"
+  },
+  "host": {
+    "provider": "Amazon Lightsail",
+    "region": "us-east-1",
+    "bundle": "medium_3_0",
+    "memory_gb": 4,
+    "vcpus": 2,
+    "storage_gb": 80,
+    "swap_gib": 2,
+    "https": true,
+    "management": "SSM hybrid activation",
+    "automatic_daily_snapshots": true
+  },
+  "recovery": {
+    "final_source_backup_verified": true,
+    "postgres_and_worker_data_restored": true,
+    "first_target_backup_verified": true,
+    "source_ec2_state": "stopped",
+    "source_disk": "retained for rollback"
+  },
+  "public_smoke": {
+    "started_at": "2026-12-01T23:18:13.010557+00:00",
+    "base_url": "https://curriculos-abertos.fundacao1bi.com.br",
+    "edition": "ca-ebef7af757e97c7be441",
+    "passed": true,
+    "ready": {
+      "status": "ready",
+      "database": "ok",
+      "publication": "ca-ebef7af757e97c7be441",
+      "worker": "ok"
+    },
+    "curriculum_details": [
+      {
+        "id": "rr-ef-000421",
+        "source": "rr-dcr-ei-ef",
+        "page": 304
+      },
+      {
+        "id": "to-ef-000257",
+        "source": "to-dct-ef-linguagens",
+        "page": 118
+      }
+    ],
+    "comparison": [
+      "SP",
+      "PE",
+      "MG"
+    ],
+    "mcp_protocol": "2025-11-25",
+    "admin_anonymous": 401,
+    "exports": [
+      {
+        "format": "json",
+        "id": "b0b293a9-2c3c-414d-b0d9-d61c35cf3c17",
+        "sha256": "6f9cc79b4e2c6ebb173099d781c14057517b01553107e22d94a2737a11d8823b",
+        "bytes": 7039
+      },
+      {
+        "format": "csv",
+        "id": "9af300b9-d496-4944-bcaa-7bf7caae437a",
+        "sha256": "abfacf46a0ec36dffefb0e745febae3ed8fb83e2128d0c47685f40f5ee32edb6",
+        "bytes": 5234
+      }
+    ]
+  },
+  "cloudwatch": {
+    "alarms": [
+      {
+        "metric": "CPUUtilization",
+        "threshold": 80.0,
+        "periods": 3,
+        "datapoints_to_alarm": 3,
+        "actions_enabled": true
+      },
+      {
+        "metric": "BurstCapacityPercentage",
+        "threshold": 10.0,
+        "periods": 3,
+        "datapoints_to_alarm": 2,
+        "actions_enabled": true
+      },
+      {
+        "metric": "RootDiskUsedPercent",
+        "threshold": 85.0,
+        "periods": 2,
+        "datapoints_to_alarm": 2,
+        "actions_enabled": true
+      },
+      {
+        "metric": "MemoryUsedPercent",
+        "threshold": 80.0,
+        "periods": 4,
+        "datapoints_to_alarm": 3,
+        "actions_enabled": true
+      },
+      {
+        "metric": "AppReady",
+        "threshold": 1.0,
+        "periods": 3,
+        "datapoints_to_alarm": 3,
+        "actions_enabled": true
+      }
+    ],
+    "period_seconds": 300,
+    "email_subscription_confirmed": true,
+    "email_inbox_delivery_observed": false,
+    "test_notification_published_by_cloudwatch": true,
+    "sns_one_minute_test_totals": {
+      "published": 1,
+      "delivered": 4,
+      "failed": 0
+    },
+    "slack_webhook_accepted_test": true
+  }
+}

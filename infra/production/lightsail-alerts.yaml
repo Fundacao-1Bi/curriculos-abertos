@@ -1,0 +1,128 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Alarmes de capacidade do Curriculos Abertos no Lightsail.
+
+Parameters:
+  InstanceName:
+    Type: String
+    AllowedPattern: '[A-Za-z0-9][A-Za-z0-9_-]*'
+  AlarmTopicArn:
+    Type: String
+    AllowedPattern: 'arn:[a-z0-9-]+:sns:[a-z0-9-]+:[0-9]{12}:[A-Za-z0-9_-]+'
+  EnabledActions:
+    Type: String
+    AllowedValues: ['true', 'false']
+    Default: 'true'
+  CpuThresholdPercent:
+    Type: Number
+    Default: 80
+    MinValue: 1
+    MaxValue: 100
+
+Conditions:
+  SendNotifications: !Equals [!Ref EnabledActions, 'true']
+
+Resources:
+  CpuAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${InstanceName}-cpu'
+      AlarmDescription: CPU media alta por quinze minutos.
+      ActionsEnabled: !If [SendNotifications, true, false]
+      AlarmActions: [!Ref AlarmTopicArn]
+      Namespace: CurriculosAbertos/Production
+      MetricName: CPUUtilization
+      Dimensions:
+        - Name: InstanceName
+          Value: !Ref InstanceName
+      Statistic: Average
+      Unit: Percent
+      Period: 300
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: !Ref CpuThresholdPercent
+      TreatMissingData: missing
+
+  BurstCapacityAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${InstanceName}-cpu-burst'
+      AlarmDescription: Reserva de CPU do Lightsail em 10% ou menos em pelo menos 2 de 3 janelas de cinco minutos.
+      ActionsEnabled: !If [SendNotifications, true, false]
+      AlarmActions: [!Ref AlarmTopicArn]
+      Namespace: CurriculosAbertos/Production
+      MetricName: BurstCapacityPercentage
+      Dimensions:
+        - Name: InstanceName
+          Value: !Ref InstanceName
+      Statistic: Average
+      Unit: Percent
+      Period: 300
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 2
+      ComparisonOperator: LessThanOrEqualToThreshold
+      Threshold: 10
+      TreatMissingData: missing
+
+  MemoryAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${InstanceName}-memory'
+      AlarmDescription: RAM usada em 80% ou mais em pelo menos 3 de 4 janelas de cinco minutos.
+      ActionsEnabled: !If [SendNotifications, true, false]
+      AlarmActions: [!Ref AlarmTopicArn]
+      Namespace: CurriculosAbertos/Production
+      MetricName: MemoryUsedPercent
+      Dimensions:
+        - Name: InstanceName
+          Value: !Ref InstanceName
+      Statistic: Average
+      Unit: Percent
+      Period: 300
+      EvaluationPeriods: 4
+      DatapointsToAlarm: 3
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 80
+      TreatMissingData: missing
+
+  RootDiskAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${InstanceName}-disk'
+      AlarmDescription: Particao raiz com ocupacao de 85% ou mais por dez minutos.
+      ActionsEnabled: !If [SendNotifications, true, false]
+      AlarmActions: [!Ref AlarmTopicArn]
+      Namespace: CurriculosAbertos/Production
+      MetricName: RootDiskUsedPercent
+      Dimensions:
+        - Name: InstanceName
+          Value: !Ref InstanceName
+      Statistic: Average
+      Unit: Percent
+      Period: 300
+      EvaluationPeriods: 2
+      DatapointsToAlarm: 2
+      ComparisonOperator: GreaterThanOrEqualToThreshold
+      Threshold: 85
+      TreatMissingData: missing
+
+  ReadinessAlarm:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${InstanceName}-readiness'
+      AlarmDescription: Portal, banco, worker ou coleta de metricas indisponivel por quinze minutos.
+      ActionsEnabled: !If [SendNotifications, true, false]
+      AlarmActions: [!Ref AlarmTopicArn]
+      Namespace: CurriculosAbertos/Production
+      MetricName: AppReady
+      Dimensions:
+        - Name: InstanceName
+          Value: !Ref InstanceName
+      Statistic: Minimum
+      Unit: Count
+      Period: 300
+      EvaluationPeriods: 3
+      DatapointsToAlarm: 3
+      ComparisonOperator: LessThanThreshold
+      Threshold: 1
+      TreatMissingData: breaching
