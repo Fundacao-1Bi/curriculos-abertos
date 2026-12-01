@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeSourceAttributedCoverageValues } from '../src/domain/ingestion-coverage';
+import { mergeIngestionCoverage,mergeSourceAttributedCoverageValues } from '../src/domain/ingestion-coverage';
 import { DomainError } from '../src/domain/errors';
 
 const part=(source_id:string,part:string)=>({source_id,part,edition:'test-edition'});
@@ -49,4 +49,26 @@ test('coverage helpers never fabricate inventory entries from positive raw aggre
  assert.throws(()=>mergeSourceAttributedCoverageValues([],[{source_ids:['target'],processed_parts_count:1}],'processed_parts',['target']),domainError);
  assert.throws(()=>mergeSourceAttributedCoverageValues([{source_ids:[],expected_parts:[{part:'Origem desconhecida'}]}],[],'expected_parts',['target']),domainError);
  assert.deepEqual(mergeSourceAttributedCoverageValues([],[{source_ids:['target'],processed_parts:[],processed_parts_count:0}],'processed_parts',['target']),[]);
+});
+
+test('source replacement drops only empty out-of-inventory rows and recomputes target diagnostics',async()=>{
+ const makeSource=(id:string,stage:'EI'|'EF'|'EM',components:string[])=>({id,uf:'SP' as const,title:id,issuer:'fixture',official_url:'https://example.invalid',artifact_url:null,stages:[stage],components,document_type:'fixture',normative_parts:['Parte '+id],redistribution:'fixture',status:'ready',mandatory:true,stage_component_inventory:{[stage]:components}});
+ const target=makeSource('target-ei','EI',['Campo A']),norm=makeSource('target-em','EM',[]),outside=makeSource('outside-rj','EF',['Matemática']);
+ const partRow=(source_id:string)=>({source_id,part:'Parte '+source_id,edition:'fixture'});
+ const oldTarget={uf:'SP',stage:'EI',component:'Campo A',source_ids:['target-ei'],expected_parts:[partRow('target-ei')],expected_parts_count:1,processed_parts:[partRow('target-ei')],processed_parts_count:1,reconciled_parts:[],reconciled_parts_count:0,pending:['Reconciliação antiga','Candidatos com fronteiras pendentes'],reconciliation_issues:[{source_id:'target-ei',issues:['stale_receipt'],unaccounted_item_count:9}],whole_sources_reconciled:[],whole_sources_pending:['target-ei'],critical_errors:[]};
+ const oldOrphanEi={uf:'SP',stage:'EI',component:null,source_ids:[],pending:['antiga pendência']};
+ const oldOrphanEf={uf:'SP',stage:'EF',component:null,source_ids:[],pending:['antiga pendência']};
+ const currentEm={uf:'SP',stage:'EM',component:null,source_ids:['target-em'],expected_parts:[partRow('target-em')],expected_parts_count:1,processed_parts:[partRow('target-em')],processed_parts_count:1,reconciled_parts:[partRow('target-em')],reconciled_parts_count:1,pending:[],reconciliation_issues:[],whole_sources_reconciled:['target-em'],whole_sources_pending:[],critical_errors:[]};
+ const offTarget={uf:'RJ',stage:'EF',component:'Matemática',source_ids:['outside-rj'],pending:['preserve'],custom:'off-target'};
+ const incomingEi={...oldTarget,expected_parts:[partRow('target-ei')],expected_parts_count:1,processed_parts:[partRow('target-ei')],processed_parts_count:1,reconciled_parts:[partRow('target-ei')],reconciled_parts_count:1,pending:[],reconciliation_issues:[],whole_sources_reconciled:['target-ei'],whole_sources_pending:[]};
+ const incomingEm={...currentEm};
+ const fakeClient={query:async()=>({rows:[{item_count:2,items_with_evidence:2,relation_count:0,learning_types:{habilidade:2},relations:{},relation_types:{},review_statuses:{},technical_review_statuses:{},publication_statuses:{}}]})};
+ const merged=await mergeIngestionCoverage(fakeClient as never,[oldTarget,oldOrphanEi,oldOrphanEf,currentEm,offTarget],[incomingEi,incomingEm],['target-ei','target-em'],[target,norm,outside] as never);
+ assert.equal(merged.some(row=>row.uf==='SP'&&row.stage==='EI'&&row.component===null),false);
+ assert.equal(merged.some(row=>row.uf==='SP'&&row.stage==='EF'&&row.component===null),false);
+ const ei=merged.find(row=>row.uf==='SP'&&row.stage==='EI'&&row.component==='Campo A')!;
+ assert.deepEqual(ei.reconciliation_issues,[]);assert.deepEqual(ei.pending,['Atualização de fonte exige nova reconciliação documental deste recorte.']);
+ assert.deepEqual(ei.whole_sources_reconciled,['target-ei']);assert.deepEqual(ei.whole_sources_pending,[]);assert.equal(ei.coverage_revalidation,undefined);
+ const em=merged.find(row=>row.uf==='SP'&&row.stage==='EM'&&row.component===null)!;assert.deepEqual(em.source_ids,['target-em']);
+ assert.equal(merged.find(row=>row.uf==='RJ'),offTarget);
 });

@@ -1,13 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
-import { resolve, sep } from 'node:path';
+import { isAbsolute, resolve, sep } from 'node:path';
 import { pool } from '../db/client';
 import { resolvePublication } from '../domain/service';
 import { DomainError } from '../domain/errors';
+import {verifyCandidateReconciliationOverlay} from '../domain/reconciliation-overlay';
 import {readdir,readFile} from 'node:fs/promises';
+import {createHash} from 'node:crypto';
 export type Job = {id:string;type:string;status:'queued'|'running'|'paused'|'succeeded'|'failed';payload:Record<string,unknown>;result:Record<string,unknown>|null;progress:Record<string,unknown>;error:string|null;attempts:number;max_attempts:number;lease_owner:string|null;created_at:string;updated_at:string};
-async function ingestionTargetSources(source:unknown):Promise<string[]> {
+export async function ingestionTargetSources(source:unknown,requested:unknown):Promise<string[]> {
+  if(source===undefined&&requested===undefined)throw new DomainError(422,'EMPTY_SOURCE_SCOPE','Informe a fonte para reprocessamento documental. Para consolidar as 27 UFs, execute make data-ingest.');
   if(source!==undefined&&(typeof source!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._-]{0,239}$/.test(source)))throw new DomainError(422,'INVALID_SOURCE_SCOPE','ID de fonte inválido.');
+  if(requested!==undefined&&source!==undefined)throw new DomainError(422,'INVALID_SOURCE_SCOPE','Informe `source` ou `sources`, sem misturá-los.');
+  if(requested!==undefined&&(!Array.isArray(requested)||requested.length<1||requested.length>500||requested.some(id=>typeof id!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._-]{0,239}$/.test(id))||new Set(requested).size!==requested.length))throw new DomainError(422,'INVALID_SOURCE_SCOPE','Lista de fontes alvo deve conter IDs únicos registrados.');
   const directory=resolve('data/manifests'),registered=new Map<string,{included:boolean;uf:unknown}>();
   for(const file of await readdir(directory,{withFileTypes:true})){
     if(!file.isFile()||!file.name.endsWith('.json'))continue;
@@ -20,23 +25,41 @@ async function ingestionTargetSources(source:unknown):Promise<string[]> {
       registered.set(row.id,{included:row.include_in_corpus!==false&&row.publication_eligible!==false,uf:row.uf});
     }
   }
-  if(source!==undefined&&!registered.get(source as string)?.included)throw new DomainError(422,'INVALID_SOURCE_SCOPE','Fonte solicitada não está registrada para processamento.');
-  if(source!==undefined&&registered.get(source as string)?.uf==='BR')throw new DomainError(422,'NATIONAL_UPDATE_REQUIRES_GLOBAL_REBUILD','Atualizar o referencial nacional exige reconstrução explícita dos vínculos dependentes.');
-  const targets=source===undefined?[...registered].filter(([,row])=>row.included&&row.uf!=='BR').map(([id])=>id):[source as string];
-  if(!targets.length)throw new DomainError(422,'EMPTY_SOURCE_SCOPE','Atualização exige fontes alvo registradas.');
-  if(targets.length>500)throw new DomainError(422,'SOURCE_SCOPE_TOO_LARGE','Atualização admite até 500 fontes alvo; separe as solicitações.');
+  const targets=source!==undefined?[source as string]:[...(requested as string[])];
+  for(const id of targets){
+    if(!registered.get(id)?.included)throw new DomainError(422,'INVALID_SOURCE_SCOPE','Fonte solicitada não está registrada para processamento.');
+    if(registered.get(id)?.uf==='BR')throw new DomainError(422,'NATIONAL_UPDATE_REQUIRES_GLOBAL_REBUILD','Atualizar o referencial nacional exige reconstrução explícita dos vínculos dependentes.');
+  }
   return targets.sort();
 }
 export async function enqueueJob(type:string,payload:Record<string,unknown>,idempotencyKey?:string):Promise<Job> {
   if(!['ingest','source-check','export','validate'].includes(type)) throw new Error('Tipo de job não permitido.');
   if(type==='ingest'){
-    if(idempotencyKey){const existing=(await pool.query<Job>('SELECT * FROM jobs WHERE idempotency_key=$1',[idempotencyKey])).rows[0];if(existing){if(existing.type!==type)throw new DomainError(409,'IDEMPOTENCY_CONFLICT','Chave de idempotência já usada por outro tipo de job.');return existing;}}
-    const target_sources=await ingestionTargetSources(payload.source),client=await pool.connect();
+    const target_sources=await ingestionTargetSources(payload.source,payload.sources),overlayRoot=process.env.CANDIDATE_RECONCILIATION_ROOT;
+    if(overlayRoot&&(isAbsolute(overlayRoot)||overlayRoot.split(/[\\/]/).includes('..')))throw new DomainError(422,'RECONCILIATION_OVERLAY_PATH_INVALID','CANDIDATE_RECONCILIATION_ROOT deve ser relativo ao workspace e não pode atravessar diretórios.');
+    const overlayManifestSha=overlayRoot?createHash('sha256').update(await readFile(resolve(overlayRoot,'manifest.json'))).digest('hex'):undefined;
+    if(idempotencyKey){
+      const existing=(await pool.query<Job>('SELECT * FROM jobs WHERE idempotency_key=$1',[idempotencyKey])).rows[0];
+      if(existing){
+        if(existing.type!==type)throw new DomainError(409,'IDEMPOTENCY_CONFLICT','Chave de idempotência já usada por outro tipo de job.');
+        const savedTargets=Array.isArray(existing.payload.target_sources)?[...existing.payload.target_sources as string[]].sort():[];
+        const savedOverlay=existing.payload.reconciliation_overlay as {root?:unknown;manifest_sha256?:unknown}|undefined;
+        if(JSON.stringify(savedTargets)!==JSON.stringify(target_sources)||existing.payload.cached_only!==payload.cached_only||Boolean(savedOverlay)!==Boolean(overlayManifestSha)||savedOverlay&&(savedOverlay.root!==overlayRoot||savedOverlay.manifest_sha256!==overlayManifestSha))throw new DomainError(409,'IDEMPOTENCY_CONFLICT','Chave de idempotência já usada com outro escopo, modo de cache ou overlay.');
+        if(savedOverlay)await verifyCandidateReconciliationOverlay({pin:{root:String(savedOverlay.root),manifest_sha256:String(savedOverlay.manifest_sha256)},base_publication:String(existing.payload.base_publication),base_artifact_sha256:String(existing.payload.base_publication_sha256),target_source_ids:target_sources});
+        return existing;
+      }
+    }
+    const client=await pool.connect();
     try{
       await client.query('BEGIN');await client.query('SELECT pg_advisory_xact_lock(81726354)');
       const base=(await client.query("SELECT p.id,p.sha256 FROM current_publication c JOIN publications p ON p.id=c.publication_id JOIN publication_visibility v ON v.publication_id=p.id WHERE c.singleton=true AND v.status='published'")).rows[0];
       if(!base)throw new DomainError(409,'INGESTION_BASE_REQUIRED','Importe e publique uma base antes de iniciar atualização global.');
-      const fixed={...payload,base_publication:base.id,base_publication_sha256:base.sha256,target_sources,update_mode:'base-plus-source-update'};
+      let reconciliation_overlay:unknown;
+      if(overlayRoot){
+        const verified=await verifyCandidateReconciliationOverlay({pin:{root:overlayRoot,manifest_sha256:overlayManifestSha!},base_publication:base.id,base_artifact_sha256:base.sha256,target_source_ids:target_sources});
+        reconciliation_overlay={root:verified.root,manifest_sha256:verified.manifest_sha256};
+      }
+      const fixed={...payload,base_publication:base.id,base_publication_sha256:base.sha256,target_sources,update_mode:'base-plus-source-update',...(reconciliation_overlay?{reconciliation_overlay}:{})};
       if(JSON.stringify(fixed).length>20000)throw new DomainError(422,'JOB_PAYLOAD_TOO_LARGE','Escopo da atualização excede o limite de payload. Solicite fontes separadamente.');
       const result=await client.query<Job>('INSERT INTO jobs(id,type,payload,idempotency_key) VALUES($1,$2,$3::jsonb,$4) ON CONFLICT(idempotency_key) DO UPDATE SET idempotency_key=excluded.idempotency_key RETURNING *',[randomUUID(),type,JSON.stringify(fixed),idempotencyKey||null]);
       if(result.rows[0].type!==type)throw new DomainError(409,'IDEMPOTENCY_CONFLICT','Chave de idempotência já usada por outro tipo de job.');

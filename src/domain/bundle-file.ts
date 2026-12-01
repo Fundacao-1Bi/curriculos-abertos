@@ -33,6 +33,7 @@ export async function loadBundleFile(filename:string,options:BundleFileOptions={
  return{bundle,path,compressed,file_sha256:fileHash,decoded_sha256:decodedHash,bytes:raw.length,decoded_bytes:decoded.length};
 }
 export async function resolveBundleFile(explicit?:string,rootInput='data/bundles') {
+ explicit=explicit?.trim() || undefined;
  const root=resolve(rootInput);let latest:(BundleFileExpected&{path?:string})|undefined;
  if(!explicit){try{latest=JSON.parse(await readFile(resolve(root,'latest.json'),'utf8'));}catch(error){if((error as NodeJS.ErrnoException).code!=='ENOENT')throw Error('Ponteiro latest.json inválido.');}}
  const fallback=explicit||latest?.path?undefined:(await readdir(root)).filter(x=>/\.json(?:\.gz)?$/.test(x)&&!/latest|manifest|schema|checksum/.test(x)).sort().at(-1);

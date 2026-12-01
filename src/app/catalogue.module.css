@@ -1,0 +1,83 @@
+.intro {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr);
+  align-items: end;
+  gap: clamp(3rem, 8vw, 9rem);
+  padding: clamp(3rem, 6vw, 6rem) 0;
+}
+.intro h1 {
+  max-width: 14ch;
+  font-size: clamp(3.4rem, 5.8vw, 5.6rem);
+  line-height: 1.02;
+}
+.intro p {
+  margin: 1.2rem 0 1.55rem;
+  max-width: 44rem;
+  color: var(--muted);
+  font-size: 1.05rem;
+}
+.search { display: flex; max-width: 42rem; }
+.search input {
+  min-width: 0;
+  padding: .9rem 1rem;
+  border-color: var(--ink);
+  border-radius: 3px 0 0 3px;
+}
+.search button { border-radius: 0 3px 3px 0; padding-inline: 1.6rem; }
+.stages h2, .regions h3 {
+  font: 700 .85rem/1.5 var(--sans);
+  letter-spacing: .015em;
+}
+.stages ul, .regions ul { list-style: none; padding: 0; margin: 0; }
+.stages h2 { margin-bottom: .7rem; color: var(--muted); }
+.stages li { border-top: 1px solid var(--line); }
+.stages li:last-child { border-bottom: 1px solid var(--line); }
+.stages a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: .65rem 0;
+  text-decoration: none;
+  font: 1.32rem/1.5 var(--serif);
+}
+.stages a::after {
+  content: '';
+  width: .43rem;
+  height: .43rem;
+  border-top: 1.5px solid currentColor;
+  border-right: 1.5px solid currentColor;
+  transform: rotate(45deg);
+  margin-right: .3rem;
+}
+.directory { border-top: 2px solid var(--ink); padding-top: 1.8rem; }
+.directoryHeading { display: flex; align-items: baseline; justify-content: space-between; gap: 1rem; }
+.directoryHeading a { font-size: .9rem; }
+.regions { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1.8rem; margin-top: 2rem; }
+.regions h3 { padding-bottom: .65rem; color: var(--muted); border-bottom: 1px solid var(--ink); }
+.regions a {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: .5rem;
+  padding: .6rem 0;
+  border-bottom: 1px solid var(--line);
+  text-decoration: none;
+  font-size: .93rem;
+}
+.regions abbr { font-size: .72rem; color: var(--muted); }
+.regions small { display: block; font-size: .75rem; color: var(--muted); }
+.stages a:hover, .regions a:hover { text-decoration: underline; }
+@media (max-width: 1000px) {
+  .regions { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 700px) {
+  .intro { grid-template-columns: 1fr; gap: 2rem; padding: 2.25rem 0; }
+  .intro h1 { font-size: clamp(2.75rem, 9vw, 3.8rem); }
+  .intro p { margin: .9rem 0 1.1rem; }
+  .stages a { font-size: 1.18rem; }
+  .directoryHeading { flex-wrap: wrap; }
+  .regions { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.5rem 1.2rem; }
+}
+@media (max-width: 370px) {
+  .regions { grid-template-columns: 1fr; }
+}

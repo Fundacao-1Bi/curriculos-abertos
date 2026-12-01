@@ -63,6 +63,17 @@ def log(event, **fields): print(json.dumps({'time': now(), 'event': event, **fie
 def write_json(path, value):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + '.tmp')
+    if os.environ.get('CURRICULOS_QA_EXCLUSIVE_OUTPUT') == '1':
+        # Managed QA pre-registers both paths. Never follow an existing temp
+        # or replace an existing final; retain a partial temp on any failure.
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+        with os.fdopen(fd, 'wb') as stream:
+            stream.write(canonical(value))
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.link(tmp, path, follow_symlinks=False)
+        tmp.unlink()
+        return
     tmp.write_bytes(canonical(value))
     tmp.replace(path)
 def write_extraction_cache(path,value):
@@ -357,7 +368,7 @@ def extraction_config_hash(source):
     for kind in ('coded_learning','generic_coded_reference','uncoded_page_sections'):authority_ranges(source.get('adapter_authority') or {},kind)
     from document_roles import adapter_name
     adapter_name(source)
-    fields=('id','uf','curriculum_id','stages','document_type','doc_type','components','stage_component_inventory','normative_parts','non_curricular_code_pages','code_rules','position_contexts','structure_sections','uncoded_items_path','layout_rules','extraction_pages','scope_pages','page_text_end_markers','requires_ocr','native_text_order','native_text_order_pages','glyph_replacements','page_regions','extraction_page_ranges','adapter_authority','cell_text_mode','document_role_adapter','position_review_path','position_review_sha256')
+    fields=('id','uf','curriculum_id','stages','document_type','doc_type','components','stage_component_inventory','stage_component_position_aliases','normative_parts','non_curricular_code_pages','code_rules','position_contexts','structure_sections','uncoded_items_path','layout_rules','extraction_pages','scope_pages','page_text_end_markers','requires_ocr','native_text_order','native_text_order_pages','glyph_replacements','page_regions','extraction_page_ranges','adapter_authority','cell_text_mode','document_role_adapter','position_review_path','position_review_sha256')
     import pymupdf
     config={field:source.get(field) for field in fields}
     config['native_engine']={'name':'PyMuPDF','version':pymupdf.__version__}
@@ -382,6 +393,59 @@ def validate_position_contexts(source):
         if context.get('stage') not in source.get('stages',[]):raise ValueError(f'Position context stage is absent or outside source stages: {source["id"]} index {index}')
         years=context.get('years')
         if years is not None and (not isinstance(years,list) or any(isinstance(y,bool) or not isinstance(y,int) or not 1<=y<=12 for y in years)):raise ValueError(f'Invalid documented position years: {source["id"]} index {index}')
+    aliases=source.get('stage_component_position_aliases',[])
+    if not isinstance(aliases,list):raise ValueError(f'Invalid stage/component alias inventory: {source["id"]}')
+    evidence=source.get('stage_component_inventory_evidence',[])
+    seen=set()
+    for index,alias in enumerate(aliases):
+        if not isinstance(alias,dict):raise ValueError(f'Invalid stage/component alias: {source["id"]} index {index}')
+        stage=alias.get('stage');raw=alias.get('source_component_label');target=alias.get('canonical_component');evidence_index=alias.get('stage_component_inventory_evidence_index')
+        if stage not in source.get('stages',[]) or not isinstance(raw,str) or not raw or not isinstance(target,str) or target not in source.get('stage_component_inventory',{}).get(stage,[]):raise ValueError(f'Stage/component alias is outside the current source inventory: {source["id"]} index {index}')
+        key=(stage,raw)
+        if key in seen:raise ValueError(f'Duplicate stage/component alias: {source["id"]} index {index}')
+        seen.add(key)
+        if type(evidence_index) is not int or evidence_index<0 or evidence_index>=len(evidence):raise ValueError(f'Stage/component alias lacks a pinned evidence record: {source["id"]} index {index}')
+        pinned=evidence[evidence_index]
+        if (pinned.get('stage')!=stage or target not in pinned.get('components',[])
+                or raw not in pinned.get('source_component_labels',[])
+                or pinned.get('artifact_sha256')!=source.get('sha256')
+                or not pinned.get('evidence_source')
+                or not re.fullmatch(r'[a-f0-9]{64}',pinned.get('evidence_source_sha256',''))
+                or not pinned.get('source_pages') or not pinned.get('excerpt') or not pinned.get('scope_note')):
+            raise ValueError(f'Stage/component alias evidence does not match its source label or target: {source["id"]} index {index}')
+        evidence_path=safe_path(pinned['evidence_source'])
+        if not evidence_path.is_file() or sha_file(evidence_path)!=pinned['evidence_source_sha256']:
+            raise ValueError(f'Stage/component alias primary-census evidence is stale: {source["id"]} index {index}')
+
+
+def apply_stage_component_position_aliases(item,source):
+    """Canonicalize only an exact, evidence-pinned source component label.
+
+    The original source label, source artifact, primary-census locator and
+    source position origin remain attached to the position. Codes, text,
+    years, evidence and hierarchy are untouched.
+    """
+    if not source.get('stage_component_position_aliases') or not item.get('positions'):
+        return item
+    by_label={(alias['stage'],alias['source_component_label']):alias for alias in source['stage_component_position_aliases']}
+    pinned=source.get('stage_component_inventory_evidence',[])
+    for position in item['positions']:
+        alias=by_label.get((position.get('stage'),position.get('component')))
+        if not alias:continue
+        if not str(position.get('position_origin','')).startswith('explicit_'):
+            raise ValueError(f'Source component alias requires an explicit original position: {source["id"]} {item.get("id")}')
+        evidence=pinned[alias['stage_component_inventory_evidence_index']]
+        original=position['component']
+        position['position_component_source_label']=original
+        position['component']=alias['canonical_component']
+        position['position_component_mapping_evidence']={
+            'source_id':source['id'],'artifact_sha256':source['sha256'],
+            'evidence_source':evidence['evidence_source'],'evidence_source_sha256':evidence['evidence_source_sha256'],
+            'source_pages':evidence['source_pages'],'excerpt':evidence['excerpt'],
+            'method':'exact_source_component_label_to_manifest_inventory_entry_v1',
+            'scope_note':evidence['scope_note'],
+        }
+    return item
 
 
 def authority_ranges(authority,kind):
@@ -895,6 +959,7 @@ def finalize_items(items,sources):
                     item.setdefault('candidate_code_position',[]).append(dict(position))
                     position.update(years=None,year_label=None,age_group=None,position_origin='code_context_local_grade_unverified',position_note='Etapa/componente identificados pelo código; ano/bloco/faixa etária local dependem de cabeçalho ou regra documental conferida.')
         item['positions']=positions
+        apply_stage_component_position_aliases(item,source)
         if item.get('kind')=='secao_normativa':
             for section in source.get('structure_sections',[]):
                 start=section.get('page_start',section.get('page',0));end=section.get('page_end',start)
@@ -979,6 +1044,14 @@ def attach_hierarchy(items,sources,skip_source_ids=()):
         for link in adapter.get('item_parent_links',[]):
             if link.get('item_id'):
                 item=by_id.get(link['item_id'])
+                # A persisted item id can become stale when the extraction
+                # locator is revised, even though the sidecar also carries an
+                # exact source/page/locator/code selector. Prefer the id when
+                # it resolves; otherwise use that fully pinned selector.
+                if item is None and link.get('locator'):
+                    candidates=by_selector.get((source['id'],link.get('page'),link.get('locator'),link.get('code')),[])
+                    if len(candidates)>1:raise ValueError(f'Ambiguous structural code reference requires a current item_id: {source["id"]} {link.get("code")}')
+                    item=candidates[0] if candidates else None
             else:
                 candidates=by_selector.get((source['id'],link.get('page'),link.get('locator'),link.get('code')),[]) if link.get('locator') else list(by_source_code.get((source['id'],link.get('code')),{}).values())
                 if len(candidates)>1:raise ValueError(f'Ambiguous structural code reference requires item_id or page/locator/code: {source["id"]} {link.get("code")}')
@@ -1058,23 +1131,45 @@ def expected_source_parts(source):
     return parts
 
 
-def source_reconciliation_reports(sources,extracts,items):
+def coverage_scope_part_mappings(sources):
+    """Return only hash-pinned whole-part mappings explicitly assigned to scopes."""
+    from release_check import load_scope_part_mappings
+    # Incremental ingestion passes only target sources plus its pinned BR context
+    # to coverage_for. The mapping audit is global, so validate against the full
+    # manifest inventory and project only entries that match the rows being built.
+    mappings,evidence=load_scope_part_mappings(load_sources())
+    if evidence.get('valid') is not True:
+        return set(),evidence
+    return {(key[0],key[1],scope[0],scope[1]) for key,scope in mappings.items()},evidence
+
+
+def reconciliation_record_path(source_id,reconciliation_root=None):
+    """Prefer an explicitly supplied candidate overlay, then inherit active evidence."""
+    active=ROOT/'data/manifests/reconciliation'/f'{source_id}.json'
+    if reconciliation_root is not None:
+        overlay=Path(reconciliation_root)/f'{source_id}.json'
+        if overlay.is_file():return overlay
+    return active
+
+
+def source_reconciliation_reports(sources,extracts,items,reconciliation_root=None):
     from reconciliation import evaluate_source_reconciliation,resolve_source_dependencies
     by_source=collections.defaultdict(list)
     for item in items:by_source[item['source_id']].append(item)
     reports={}
     for source in sources:
-        path=ROOT/'data/manifests/reconciliation'/f'{source["id"]}.json'
+        path=reconciliation_record_path(source['id'],reconciliation_root)
         record=json.loads(path.read_text()) if path.exists() else {}
         report=evaluate_source_reconciliation(source,extracts.get(source['id']),by_source[source['id']],record,EXTRACTION_REVISION,expected_parts=[entry['part'] for entry in expected_source_parts(source) if not entry.get('required_related_document_pending')])
         reports[source['id']]={**report,'source_id':source['id'],'record_path':str(path.relative_to(ROOT)) if path.exists() else None,'record_sha256':sha_file(path) if path.exists() else None}
     return resolve_source_dependencies(reports)
 
 
-def coverage_for(sources, extracts, items, relations, reconciliation_reports=None):
+def coverage_for(sources, extracts, items, relations, reconciliation_reports=None, reconciliation_root=None):
     by_source=collections.defaultdict(list)
     for item in items: by_source[item['source_id']].append(item)
-    reconciliation_reports=reconciliation_reports if reconciliation_reports is not None else source_reconciliation_reports(sources,extracts,items)
+    reconciliation_reports=reconciliation_reports if reconciliation_reports is not None else source_reconciliation_reports(sources,extracts,items,reconciliation_root)
+    mapped_parts,mapping_evidence=coverage_scope_part_mappings(sources)
     relation_index=collections.defaultdict(set)
     relation_by_id={r['id']:r for r in relations}
     for relation in relations:
@@ -1088,7 +1183,8 @@ def coverage_for(sources, extracts, items, relations, reconciliation_reports=Non
             for component in components:
                 source_ids=[s['id'] for s in scoped if (component is None and not s.get('stage_component_inventory',{}).get(stage,s.get('components',[]) if len(s.get('stages',[]))==1 else [])) or component in s.get('stage_component_inventory',{}).get(stage,s.get('components',[]) if len(s.get('stages',[]))==1 else [])]
                 stage_items=[i for sid in source_ids for i in by_source[sid] if any(p.get('stage')==stage and (component is None or p.get('component')==component or p.get('area')==component) for p in i.get('positions',[]))]
-                expected=[part for s in scoped if s['id'] in source_ids for part in expected_source_parts(s)]
+                expected=[part for s in scoped if s['id'] in source_ids for part in expected_source_parts(s)
+                          if (s['id'],part['part'],stage,component) in mapped_parts]
                 def entry_processed(entry):
                     sid=entry.get('related_source_id') if entry.get('required_related_document_pending') else entry['source_id']
                     extracted=extracts.get(sid)
@@ -1108,14 +1204,17 @@ def coverage_for(sources, extracts, items, relations, reconciliation_reports=Non
                 applicable_relations=[relation_by_id[rid] for rid in relation_ids]
                 errors=[{'source_id':s['id'],'error':s.get('processing_error')} for s in scoped if s.get('processing_error')]
                 pending=[]
+                if mapping_evidence.get('valid') is not True:pending.append('Evidência hash-pinned de associação de partes ao recorte ausente ou inválida')
                 if errors:pending.append('Falhas críticas de processamento das fontes deste recorte')
                 if not scoped: pending.append('Inventário oficial deste recorte não concluído')
                 if len(processed)<len(expected): pending.append('Documentos/partes obrigatórias não processados')
-                if len(reconciled)<len(expected) or not expected: pending.append('Reconciliação documental por parte não concluída')
+                if len(reconciled)<len(expected): pending.append('Reconciliação documental por parte não concluída')
                 incomplete_sources=[sid for sid in source_ids if not reconciliation_reports[sid].get('whole_source_reconciled')]
                 if incomplete_sources:pending.append('Reconciliação integral das fontes deste recorte não comprovada por inventário independente e união exata de registros/textos')
                 if len(reconciled)<len(expected) and any(i.get('extraction_flags') for i in stage_items): pending.append('Candidatos com fronteiras/estrutura pendentes de revisão')
-                result.append({'uf':uf,'stage':stage,'component':component,'source_ids':source_ids,'editions':sorted({s.get('edition') or 'edição não confirmada' for s in scoped}),'expected_parts':expected,'processed_parts':processed,'reconciled_parts':reconciled,'expected_parts_count':len(expected),'processed_parts_count':len(processed),'reconciled_parts_count':len(reconciled),'item_count':len(stage_items),'learning_types':dict(collections.Counter(i['kind'] for i in stage_items)),'items_with_evidence':sum(bool(i['evidence']) for i in stage_items),'relations':dict(collections.Counter(r['origin'] for r in applicable_relations)),'relation_types':dict(collections.Counter(r['relation_type'] for r in applicable_relations)),'review_statuses':dict(collections.Counter(r['pedagogical_review_status'] for r in applicable_relations)),'critical_errors':errors,'pending':pending,'editorial_completeness':'reconciled' if expected and len(reconciled)==len(expected) and not pending else 'pending','technical_verification':'partial' if processed else 'not_processed','mapping_coverage':'documented_associations_and_separate_unvalidated_lexical_candidates','reconciled':bool(expected and len(reconciled)==len(expected) and not pending),'ready':bool(expected and len(reconciled)==len(expected) and not pending),'denominator_definition':'Mandatory source parts identified in the independent source inventory; source inventory itself remains pending until documented reconciliation.'})
+                source_level_complete=bool(source_ids) and not incomplete_sources
+                scope_complete=bool(scoped) and source_level_complete and len(reconciled)==len(expected) and not pending
+                result.append({'uf':uf,'stage':stage,'component':component,'source_ids':source_ids,'editions':sorted({s.get('edition') or 'edição não confirmada' for s in scoped}),'expected_parts':expected,'processed_parts':processed,'reconciled_parts':reconciled,'expected_parts_count':len(expected),'processed_parts_count':len(processed),'reconciled_parts_count':len(reconciled),'item_count':len(stage_items),'learning_types':dict(collections.Counter(i['kind'] for i in stage_items)),'items_with_evidence':sum(bool(i['evidence']) for i in stage_items),'relations':dict(collections.Counter(r['origin'] for r in applicable_relations)),'relation_types':dict(collections.Counter(r['relation_type'] for r in applicable_relations)),'review_statuses':dict(collections.Counter(r['pedagogical_review_status'] for r in applicable_relations)),'critical_errors':errors,'pending':pending,'editorial_completeness':'reconciled' if scope_complete else 'pending','technical_verification':'whole_source_and_mapped_parts' if source_level_complete and expected and len(reconciled)==len(expected) else ('whole_source' if source_level_complete else ('partial' if processed else 'not_processed')),'mapping_coverage':'explicit_whole_part_scope_mappings_and_separate_source_level_obligations','reconciliation_basis':'scope_mapped_parts_plus_whole_source_v2' if expected else 'whole_source_v2','whole_source_reconciliation_complete':source_level_complete,'reconciled':scope_complete,'ready':scope_complete,'denominator_definition':'Explicitly mapped scope parts; other mandatory parts remain source-level obligations and are reconciled once per exact source artifact.'})
                 result[-1].update(partial_parts=partial,partial_parts_count=len(partial),whole_sources_reconciled=[sid for sid in source_ids if sid not in incomplete_sources],whole_sources_pending=incomplete_sources,reconciliation_issues=[{'source_id':sid,'issues':reconciliation_reports[sid].get('issues',[]),'unaccounted_item_count':len(reconciliation_reports[sid].get('unaccounted_item_ids',[]))} for sid in incomplete_sources])
     return result
 
@@ -1158,6 +1257,11 @@ def ingest(args):
     if missing_targets:raise ValueError('Pinned source targets are not registered: '+', '.join(sorted(missing_targets)))
     selected=[s for s in sources if (not args.source or s['id']==args.source) and (not args.uf or s['uf']==args.uf) and (not targets or s['id'] in targets)]
     if not selected: raise ValueError('Selected source/UF was not registered')
+    reconciliation_root=None
+    if args.reconciliation_root:
+        reconciliation_root=(ROOT/args.reconciliation_root).resolve()
+        if not reconciliation_root.is_relative_to(ROOT.resolve()) or not reconciliation_root.is_dir():
+            raise ValueError('--reconciliation-root must name an existing overlay directory inside the project')
     context=None
     if args.base_artifact or args.base_publication:
         if not args.base_artifact or not args.base_publication or not (args.source or args.uf or targets):raise ValueError('Incremental receipt requires --base-artifact, --base-publication and an explicit source/UF target')
@@ -1257,7 +1361,7 @@ def ingest(args):
     if parser_fingerprint()!=LOADED_PARSER_FINGERPRINT:raise RuntimeError('Parser files changed before packaging; completed source caches preserved, restart the packaging process')
     expected_producer=publication_fingerprint(ROOT/'data/schema'/f'{SCHEMA_VERSION}.json')
     relations=relations_for(items,sources)
-    reconciliation_reports=source_reconciliation_reports(sources,extracts,items)
+    reconciliation_reports=source_reconciliation_reports(sources,extracts,items,reconciliation_root)
     coverage=coverage_for(sources,extracts,items,relations,reconciliation_reports)
     samples=stratified_samples([item for item in items if item['source_id'] in extracts],extracts,sources)
     # Streamed, sharded distribution avoids a national string exceeding runtime limits.
@@ -1338,6 +1442,7 @@ def main():
     sub=parser.add_subparsers(dest='command',required=True)
     for name in ('ingest','sources-check','extract'):
         action=sub.add_parser(name);action.add_argument('--source');action.add_argument('--target-source-id',action='append');action.add_argument('--uf',choices=UFS+['BR']);action.add_argument('--job-id');action.add_argument('--force',action='store_true');action.add_argument('--cached-only',action='store_true');action.add_argument('--base-artifact');action.add_argument('--base-publication')
+        if name=='ingest':action.add_argument('--reconciliation-root',help='Candidate-only receipt overlay; missing sources inherit from active reconciliation.')
     args=parser.parse_args()
     try:
         if args.command=='extract':

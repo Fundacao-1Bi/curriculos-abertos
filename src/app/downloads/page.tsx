@@ -1,7 +1,39 @@
 import Link from 'next/link';
 import { listPublications } from '@/domain/service';
-import { Heading, Publication, Filters, Notice, rows, string, queryFrom, type SearchParams } from '@/components/view';
+import { Heading, Filters, queryFrom, url, type SearchParams } from '@/components/view';
 import { ExportButton } from '@/components/actions';
-export const dynamic='force-dynamic';
-export const metadata={title:'Downloads e reutilização'};
-export default async function Downloads({searchParams}:{searchParams:SearchParams}){const query=await queryFrom(searchParams);const publications=await listPublications(query);const fixed={...query,publication:publications.publication};return <><Heading eyebrow="Dados / Downloads versionados" title="Os dados também são seus instrumentos."><p>Baixe a publicação completa ou refine por território, etapa, componente e edição. Cada arquivo conserva os identificadores e a publicação consultada.</p></Heading><Publication id={fixed.publication}/><Filters query={fixed} action="/downloads" compact/><section className="export-grid"><article className="export-card"><span className="eyebrow">01 / Estrutura e relações</span><h2>JSON</h2><p>Preserva itens, posicionamentos, relações, evidências e manifesto para pesquisa, integração e reimportação.</p><ExportButton query={fixed} format="json"/></article><article className="export-card"><span className="eyebrow">02 / Planilhas e análise</span><h2>CSV</h2><p>Formato tabular documentado. Campos relacionais permanecem serializados, com proteção contra fórmulas executáveis em planilhas.</p><ExportButton query={fixed} format="csv"/></article></section><section className="section"><Notice title="Integridade e tamanho">A exportação usa os filtros desta página e mantém a publicação fixa. Arquivos grandes são processados fora da requisição e permanecem disponíveis no resultado do job. Não há truncamento silencioso: confira a contagem e o manifesto do arquivo antes de utilizar.</Notice></section><section className="prose"><h2>Versões disponíveis</h2><ul>{rows(publications.data).map(p=><li key={String(p.id)}><Link href={'/downloads?publication='+encodeURIComponent(String(p.id))}>{string(p.id)}</Link> — schema {string(p.schema_version)}, extração {string(p.extraction_revision)}, mapeamentos {string(p.mapping_revision)}.</li>)}</ul><h2>Direitos e atribuição</h2><p>O código deste projeto é distribuído sob a licença MIT. Metadados e anotações produzidos pelo projeto devem ser identificados separadamente das redações e documentos de terceiros.</p><p>As fontes curriculares conservam os direitos dos respectivos titulares. Os registros de fontes informam as condições conhecidas; licença não estabelecida não significa autorização para redistribuir o PDF ou relicenciar seu texto. Confira <Link href="/fontes">as fontes e condições de reutilização</Link> do recorte.</p><h2>Licenças do software</h2><p>A licença MIT cobre o código de autoria do projeto. O processamento documental utiliza PyMuPDF/MuPDF sob as condições AGPL do componente open source. Os avisos, as licenças integrais e os caminhos de obtenção do código correspondente acompanham o repositório em THIRD_PARTY_NOTICES.md e LICENSES. Não há licença global MIT para todos os componentes de uma imagem.</p><h2>CSV para planilhas</h2><p>Valores que poderiam iniciar fórmulas são neutralizados no CSV. O original canônico permanece no JSON e no banco. Preserve os IDs para cruzar as tabelas e consulte as estruturas relacionais no arquivo e no manifesto.</p><h2>Instalação própria</h2><p>O bundle de dados entregue acompanha a distribuição. Importação pronta e reconstrução pelas fontes são fluxos separados. Os comandos e pré-requisitos da versão estão no README operacional do repositório. O portal, a API e o MCP consultam a publicação local e não dependem de uma API de terceiros em cada consulta.</p></section></>}
+
+export const dynamic = 'force-dynamic';
+export const metadata = { title: 'Baixar dados' };
+
+export default async function Downloads({ searchParams }: { searchParams: SearchParams }) {
+  const query = await queryFrom(searchParams);
+  const { publication } = await listPublications(query);
+  const fixed = { ...query, publication };
+
+  return <>
+    <Heading title="Baixar dados">
+      <p>Baixe os registros de uma edição inteira ou escolha quais entram no arquivo.</p>
+    </Heading>
+    <p>Edição selecionada · <Link href={url('/publicacoes', { publication }) + '#edicao-' + encodeURIComponent(publication)}>{publication}</Link></p>
+    <Filters query={fixed} action="/downloads" compact/>
+    <section className="export-grid" aria-label="Formatos disponíveis">
+      <article className="export-card">
+        <h2>CSV para planilhas</h2>
+        <p>Cada linha contém o tipo de registro, seu identificador e uma célula com os dados em JSON.</p>
+        <ExportButton query={fixed} format="csv"/>
+      </article>
+      <article className="export-card">
+        <h2>JSON para integração</h2>
+        <p>Consulte a estrutura dos registros, as relações entre aprendizagens e as referências aos documentos.</p>
+        <ExportButton query={fixed} format="json"/>
+      </article>
+    </section>
+    <section className="prose">
+      <h2>Como citar e reutilizar</h2>
+      <p>Identifique o órgão responsável, o documento curricular, a página quando disponível e a edição do catálogo utilizada. As condições de uso dos textos variam conforme a fonte.</p>
+      <p>Os enunciados que usam o vocabulário da BNCC foram adaptados dos dados de bncc.dev, mantido pela Profy, sob a licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br">CC BY 4.0</a>.</p>
+      <p><Link href={url('/fontes', { publication, uf: query.uf, stage: query.stage, edition: query.edition })}>Consultar fontes e condições de uso</Link></p>
+    </section>
+  </>;
+}

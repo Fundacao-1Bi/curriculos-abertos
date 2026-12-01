@@ -1,0 +1,111 @@
+{
+  "verificado_em": "2026-12-01T17:06:52-03:00",
+  "instalacao": "Portal local em http://localhost:3000",
+  "edicao_ativa": "ca-681dc2f1b59d4492c64b",
+  "edicao_anterior_consultavel": "ca-72affecd7639bc158e19",
+  "manifesto": "data/bundles/ca-681dc2f1b59d4492c64b.manifest.json",
+  "sha256_manifesto": "00d0b5c5b0a2d96372890982cbe56be3c3ff71f2b7128a43ebce98cfd27f4532",
+  "antes": {
+    "publication_id": "ca-72affecd7639bc158e19",
+    "total": 58573,
+    "estaduais": 56852,
+    "nacionais": 1721,
+    "sem_fonte": 236,
+    "sem_pagina": 275
+  },
+  "depois": {
+    "publication_id": "ca-681dc2f1b59d4492c64b",
+    "total": 66877,
+    "estaduais": 65156,
+    "nacionais": 1721,
+    "sem_fonte": 0,
+    "sem_pagina": 0
+  },
+  "acrescimo_estadual": 8304,
+  "ids_estaduais_preservados": 56852,
+  "registros_estaduais_por_etapa": {
+    "EF": 49349,
+    "EM": 8497,
+    "EI": 7310
+  },
+  "registros_estaduais_por_uf": {
+    "AC": 1167,
+    "AL": 1687,
+    "AM": 2101,
+    "AP": 1887,
+    "BA": 2205,
+    "CE": 1762,
+    "DF": 3445,
+    "ES": 2171,
+    "GO": 3919,
+    "MA": 2116,
+    "MG": 2357,
+    "MS": 2282,
+    "MT": 1749,
+    "PA": 2425,
+    "PB": 3061,
+    "PE": 2984,
+    "PI": 1943,
+    "PR": 5636,
+    "RJ": 2146,
+    "RN": 2448,
+    "RO": 2429,
+    "RR": 1485,
+    "RS": 3982,
+    "SC": 2057,
+    "SE": 2045,
+    "SP": 2321,
+    "TO": 1346
+  },
+  "relacoes_com_referencias_nacionais": 36247,
+  "fontes_da_edicao": 124,
+  "paginas_verificadas": {
+    "AC": {
+      "padrao": {
+        "publicacao": "ca-681dc2f1b59d4492c64b",
+        "registros_consultaveis": 1167,
+        "url": "http://localhost:3000/ufs/AC"
+      },
+      "anterior": {
+        "publicacao": "ca-72affecd7639bc158e19",
+        "registros_consultaveis": 519,
+        "url": "http://localhost:3000/ufs/AC?publication=ca-72affecd7639bc158e19"
+      }
+    },
+    "SC": {
+      "padrao": {
+        "publicacao": "ca-681dc2f1b59d4492c64b",
+        "registros_consultaveis": 2057,
+        "url": "http://localhost:3000/ufs/SC"
+      },
+      "anterior": {
+        "publicacao": "ca-72affecd7639bc158e19",
+        "registros_consultaveis": 715,
+        "url": "http://localhost:3000/ufs/SC?publication=ca-72affecd7639bc158e19"
+      }
+    }
+  },
+  "validacao": {
+    "ufs": 27,
+    "combinacoes_uf_etapa": 81,
+    "requisicoes_http_com_sucesso_no_verificador": 315,
+    "registros_com_detalhe_conferido_na_api": 299,
+    "registros_que_recuperaram_pagina_conferidos_na_api": 275,
+    "testes_do_catalogo": 11,
+    "saude": {
+      "status": "ready",
+      "database": "ok",
+      "publication": "ca-681dc2f1b59d4492c64b",
+      "worker": "ok"
+    }
+  },
+  "provas_locais": {
+    "var/jobs/catalogo-recuperacao-20261130-r1/ativacao-20261201-r1/artefato-conferido.json": "b3c27d7dad568d277df147ea357df1f62d3a44389e122c4b04f1b8226628cdda",
+    "var/jobs/catalogo-recuperacao-20261130-r1/ativacao-20261201-r1/banco-conferido.json": "00fb8b18f57e85e8e97956c1a6c90bb6e38a9484829b78ea139197135064116e",
+    "var/jobs/catalogo-recuperacao-20261130-r1/ativacao-20261201-r1/contagens-exibidas.json": "ba8bd38296bfbd35e2a9feb819a2fb2e4cadb0367b35a7b58a7130db800f9083",
+    "var/jobs/catalogo-recuperacao-20261130-r1/portal-verificado.json": "34e8e61422485dc07a995d7219c194e40d95749e1e64508909e3f0b3faf94b29",
+    "var/jobs/catalogo-recuperacao-20261130-r1/ativacao-20261201-r1/consolidacao.log": "0d772abf9ff928e59bf32b016c8ca0d48f35d0ab502d4a66220e67453f505eda",
+    "var/jobs/catalogo-recuperacao-20261130-r1/ativacao-20261201-r1/importacao.log": "dd9d5a9d989e6bce967091614b1bb77c2808f0cbf87b38669c10f7d5a9e6772a",
+    "docs/evidence/catalogo-recuperacao-20261130.json": "7a219762e5ac16786e883dd9f444d50378d8eb86e660c27cd38a2f71bbc81b96"
+  }
+}

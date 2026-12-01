@@ -89,15 +89,29 @@ def write_publication(root,metadata,items,relations,advertise=True):
     return manifest,path,digest,latest
 
 
-def read_publication(root,path):
+def resolve_logical_shard_path(logical_bundle_root, name):
+    prefix='data/bundles/'
+    if not isinstance(name,str) or not name.startswith(prefix):raise ValueError('Invalid logical shard path')
+    suffix=name[len(prefix):]
+    if not suffix or '\\' in suffix or any(component in ('','.','..') for component in suffix.split('/')):raise ValueError('Invalid logical shard path')
+    base=Path(logical_bundle_root).resolve(strict=True)
+    target=(base/suffix).resolve(strict=True)
+    if not target.is_relative_to(base) or target==base:raise ValueError('Shard path escapes bundle root')
+    return target
+
+
+def read_publication(root,path,*,logical_bundle_root=None):
     raw=path.read_bytes()
     if path.suffix=='.gz':raw=gzip.decompress(raw)
     manifest=json.loads(raw)
     if manifest.get('format')!=FORMAT:return manifest
     result=dict(manifest);result['items']=[];result['relations']=[]
     for part in manifest['parts']:
-        target=(root/part['path']).resolve()
-        if not target.is_relative_to(root.resolve()):raise ValueError('Shard path escapes project')
+        if logical_bundle_root is None:
+            target=(root/part['path']).resolve()
+            if not target.is_relative_to(root.resolve()):raise ValueError('Shard path escapes project')
+        else:
+            target=resolve_logical_shard_path(logical_bundle_root,part['path'])
         if file_hash(target)!=part['sha256'] or target.stat().st_size!=part['bytes']:raise ValueError('Shard integrity mismatch')
         decoded=hashlib.sha256();decoded_size=0;records=0
         with gzip.open(target,'rb') as stream:

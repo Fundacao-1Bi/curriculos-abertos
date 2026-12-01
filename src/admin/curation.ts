@@ -76,17 +76,19 @@ export async function publishDraft(actor:Actor,id:string,reason:string) {
   if(reason.length<8)throw new AdminError(422,'reason_required','Justificativa precisa ter pelo menos oito caracteres.');
   const draft=await getDraft(id);
   if(draft.status!=='prepared'||!draft.prepared_publication)throw new AdminError(409,'not_prepared','Prepare e valide o rascunho primeiro.');
-  const result=await setDefaultPublication(draft.prepared_publication,{...actor,reason});
-  await pool.query("UPDATE drafts SET status='published' WHERE id=$1",[id]);
-  await audit(actor,'publish_default','publication',draft.prepared_publication,reason,{publication:result.previous_id},{publication:result.id});
+  const result=await setDefaultPublication(draft.prepared_publication,{...actor,reason},{expectedCurrentPublication:draft.base_publication,beforeCommit:async(client,published)=>{
+    const updated=await client.query("UPDATE drafts SET status='published' WHERE id=$1 AND status='prepared' AND revision=$2 AND base_publication=$3 AND prepared_publication=$4 RETURNING id",[id,draft.revision,draft.base_publication,draft.prepared_publication]);
+    if(!updated.rowCount)throw new AdminError(409,'draft_changed','O rascunho mudou durante a publicação. Nenhum dado foi publicado.');
+    await client.query('INSERT INTO audit_events(id,actor_id,actor_type,action,entity_type,entity_id,reason,before_data,after_data) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb)',[randomUUID(),actor.id,actor.actor_type,'publish_default','publication',published.id,reason,JSON.stringify({publication:published.previous_id}),JSON.stringify({publication:published.id})]);
+  }});
   return result;
 }
-export async function rollbackPublication(actor:Actor,id:string,reason:string) {
+export async function rollbackPublication(actor:Actor,id:string,reason:string,expectedCurrentPublication:string,expectedCurrentEventId:string|null) {
   if(actor.role!=='administrator')throw new AdminError(403,'forbidden','Somente administrador pode reverter publicação.');
   if(reason.length<8)throw new AdminError(422,'reason_required','Informe justificativa.');
-  const visibility=(await pool.query('SELECT status FROM publication_visibility WHERE publication_id=$1',[id])).rows[0]?.status;
-  if(visibility!=='published')throw new AdminError(409,'not_published','A reversão exige uma publicação anteriormente publicada. Use a ação explícita de publicação para um candidato preparado.');
-  const result=await setDefaultPublication(id,{...actor,reason});
-  await audit(actor,'rollback_default','publication',id,reason,{publication:result.previous_id},{publication:result.id});
+  z.string().min(1).max(160).parse(expectedCurrentPublication);z.union([z.string().regex(/^[1-9]\d*$/),z.null()]).parse(expectedCurrentEventId);
+  const result=await setDefaultPublication(id,{...actor,reason},{expectedCurrentPublication,expectedCurrentEventId,requirePublished:true,beforeCommit:async(client,published)=>{
+    await client.query('INSERT INTO audit_events(id,actor_id,actor_type,action,entity_type,entity_id,reason,before_data,after_data) VALUES($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9::jsonb)',[randomUUID(),actor.id,actor.actor_type,'rollback_default','publication',published.id,reason,JSON.stringify({publication:published.previous_id}),JSON.stringify({publication:published.id})]);
+  }});
   return result;
 }

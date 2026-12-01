@@ -45,3 +45,9 @@ test('J11 parcial não comprova atualização global; retenção precisa de inve
  const stale=structuredClone(report);stale.update_scope.publication_event.previous_id='another-default';assert.ok(ingestionScopeErrors(stale).some(error=>error.includes('base efetivamente')));
  assert.ok(ingestionScopeErrors({...report,update_scope:{...report.update_scope,relations_excluding_target:{...proof,after_sha256:sha256('changed')}}}).some(error=>error.includes('relations_excluding_target')));
 });
+
+
+test('alteração do contrato EM invalida evidências do código sem depender dos relatórios de progresso',()=>{
+ const root=mkdtempSync(join(tmpdir(),'curriculos-em-contract-'));
+ try{writeFileSync(join(root,'package.json'),'{}');mkdirSync(join(root,'docs'));const before=sourceTreeHash(root);const path=join(root,'docs/em-delivery.md');writeFileSync(path,'Contrato EM original');const withContract=sourceTreeHash(root);assert.notEqual(withContract,before);writeFileSync(path,'Contrato EM revisado');assert.notEqual(sourceTreeHash(root),withContract);}finally{rmSync(root,{recursive:true,force:true});}
+});
