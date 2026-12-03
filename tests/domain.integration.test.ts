@@ -6,6 +6,7 @@ import { pool } from '../src/db/client';
 import { importBundle,setDefaultPublication,validateBundle } from '../src/domain/publication';
 import { searchGroupedLearnings } from '../src/domain/grouped-search';
 import { stateVersions } from '../src/domain/state-versions';
+import { cachedMatrixStateVersions, matrixDisciplines } from '../src/domain/matrix-versions-cache';
 import { publishVisibility } from '../src/domain/visibility';
 import { searchLearnings,getLearning,batchLearnings,listUfs,listCurricula,getStructure,listSources,getSource,listPublications,coverage,listRelations,panorama,compare,analyses,exportData } from '../src/domain/service';
 import { csvCell } from '../src/domain/normalize';
@@ -46,6 +47,31 @@ test('panorama can display the separate wording of every state adaptation', {ski
  const result=await stateVersions(bundle.id,['br-a'],{includeText:true});
  const sp=result.get('br-a')?.find(state=>state.uf==='SP');
  assert.deepEqual(sp?.variants.map(({id,text})=>[id,text]),bundle.items.slice(1,3).map(({id,text})=>[id,text]));
+});
+test('matrix cache uses the same edition and classification as individual state lookups', {skip:!allowed}, async () => {
+ const extra=[
+  item('sp-prefix','SP','SP–EF69MA01-B',[8],'Variante estadual sem vínculo explícito.'),
+  item('rj-wrong-prefix','RJ','SP-EF69MA01-C',[8],'Prefixo de outra UF.'),
+  item('rj-number','RJ','EF69MA010',[8],'Código numérico mais longo.'),
+  item('rj-spacing','RJ','ef69ma\u00a001',[8],'Código-base com espaço.'),
+  item('br-duplicate-1','BR','EF69MA02',[8],'Referência nacional com código repetido.'),
+  item('br-duplicate-2','BR','EF69MA02',[8],'Outra referência com o mesmo código.'),
+  item('sp-duplicate','SP','EF69MA02',[8],'Somente a primeira referência tem vínculo explícito.'),
+ ];
+ const duplicateLink={...bundle.relations[1],id:'r-duplicate',members:[
+  {...bundle.relations[1].members[0],item_id:'sp-duplicate'},
+  {...bundle.relations[1].members[1],item_id:'br-duplicate-1'},
+ ]};
+ const edition={...bundle,id:'test-matrix-edition-cache',items:[...bundle.items,...extra],relations:[...bundle.relations,duplicateLink]};
+ await importBundle(edition,{makeDefault:false});
+ const ids=['br-a','br-duplicate-1','br-duplicate-2'];
+ const indexed=await cachedMatrixStateVersions(edition.id,ids);
+ assert.deepEqual(indexed,await stateVersions(edition.id,ids));
+ assert.ok(indexed.get('br-a')?.some(state=>state.variants.some(record=>record.id==='sp-prefix')));
+ assert.deepEqual(indexed.get('br-duplicate-2'),[]);
+ assert.equal((await cachedMatrixStateVersions(edition.id,['br-a'])).get('br-a'),indexed.get('br-a'));
+ assert.notDeepEqual((await cachedMatrixStateVersions(bundle.id,['br-a'])).get('br-a'),indexed.get('br-a'));
+ assert.deepEqual(await matrixDisciplines(edition.id,'EF'),{components:['Matemática'],areas:[]});
 });
 test('CSV neutralizes executable formulas and quotes without altering canonical JSON',()=>{assert.equal(csvCell('=SUM(1,2)'),`"'=SUM(1,2)"`);assert.equal(csvCell('a"b'),`"a""b"`);assert.equal(bundle.items[0].text,'Relações de proporção e números.');});
 test('real PostgreSQL contracts and filters',{skip:!allowed},async()=>{

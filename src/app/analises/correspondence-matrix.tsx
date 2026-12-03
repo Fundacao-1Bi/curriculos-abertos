@@ -58,7 +58,7 @@ export function CorrespondenceMatrix({ rows, query, versions }: {
           {rows[0].ufs.map(state => <th key={state.uf} scope="col"><abbr title={state.name}>{state.uf}</abbr></th>)}
         </tr></thead>
         <tbody>{table.map(({ item, states }) => <tr key={item.id}>
-          <th scope="row"><Link href={url('/panorama/' + encodeURIComponent(item.id), destination)}
+          <th scope="row"><Link prefetch={false} href={url('/panorama/' + encodeURIComponent(item.id), destination)}
             title={item.text} className={styles.reference}>{item.code || item.text}</Link></th>
           {states.map(({uf, name, description, mark, variants, hasVersionEntry}) => {
             const codes = [...new Set(variants.flatMap(version => version.code ? [version.code] : []))];
@@ -78,7 +78,7 @@ export function CorrespondenceMatrix({ rows, query, versions }: {
       {table.map(({item, states}) => {
         const groups = Map.groupBy(states, state => state.description);
         return <article className="detail-block" key={item.id}>
-          <h3><Link href={url('/panorama/' + encodeURIComponent(item.id), destination)}>{item.code || item.text}</Link></h3>
+          <h3><Link prefetch={false} href={url('/panorama/' + encodeURIComponent(item.id), destination)}>{item.code || item.text}</Link></h3>
           {item.code && <p className="official-text">{item.text}</p>}
           <dl className="metadata-grid">{Array.from(groups, ([description, group]) =>
             <div key={description}><dt>{description} ({group.length})</dt>
@@ -89,7 +89,7 @@ export function CorrespondenceMatrix({ rows, query, versions }: {
             {states.filter(state => state.variants.length > 0).map(({uf, name, variants}) =>
               <li key={uf}><strong>{name}</strong>{' · '}
                 {variants.map((record, index) => <span key={record.id}>
-                  {index > 0 && ', '}<Link href={url('/aprendizagens/' + encodeURIComponent(record.id), {publication: query.publication})}>
+                  {index > 0 && ', '}<Link prefetch={false} href={url('/aprendizagens/' + encodeURIComponent(record.id), {publication: query.publication})}>
                     {record.code || 'Adaptação sem código'}
                   </Link>
                 </span>)}

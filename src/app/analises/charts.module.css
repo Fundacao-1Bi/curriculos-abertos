@@ -63,6 +63,30 @@
 .panel .more { border: 0; padding: 0; margin: 1rem 0 0; }
 .more summary { cursor: pointer; font-size: .84rem; font-weight: bold; }
 
+.loadingNotice, p.navigationStatus { margin: .6rem 0; color: var(--muted); font-size: .85rem; }
+.navigationStatus:empty { position: absolute; }
+.skeletonBars {
+  display: grid;
+  gap: 1.35rem;
+  margin-block: 1.6rem .8rem;
+}
+.skeletonBars span { height: .65rem; background: var(--line); }
+.skeletonBars span:nth-child(1) { width: 76%; }
+.skeletonBars span:nth-child(2) { width: 55%; }
+.skeletonBars span:nth-child(3) { width: 62%; }
+.skeletonBars span:nth-child(4) { width: 39%; }
+.skeletonMatrix {
+  height: 11rem;
+  margin: .8rem 0;
+  border: 1px solid var(--line);
+  background: repeating-linear-gradient(to bottom, var(--pale) 0 1.3rem, transparent 1.3rem 2rem);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .skeletonBars, .skeletonMatrix { animation: loadingPulse 1.6s ease-in-out 3 alternate; }
+  @keyframes loadingPulse { from { opacity: .62; } to { opacity: 1; } }
+}
+
 .legend {
   display: flex;
   flex-wrap: wrap;
@@ -92,6 +116,29 @@
 .matrixModes a { padding: .42rem .7rem; font-weight: 700; font-size: .85rem; text-decoration: none; }
 .matrixModes a[aria-current] { background: var(--ink); color: var(--white); }
 .matrixModes a:focus-visible { outline-offset: -3px; }
+.matrixFilters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: .7rem;
+  margin: .25rem 0 1rem;
+}
+.matrixFilters select, .matrixFilters button { min-height: 47px; }
+.matrixDiscipline { width: min(100%, 22rem); }
+.matrixHeader {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .5rem 1rem;
+  margin: .85rem 0 0;
+  font-size: .85rem;
+  padding-top: .75rem;
+  border-top: 1px solid var(--line);
+}
+.matrixPagination, .matrixPagination > div { display: flex; flex-wrap: wrap; gap: .45rem 1rem; }
+.matrixPagination { font-size: .85rem; }
+.matrixFooter { padding: .7rem 0; border-bottom: 1px solid var(--line); }
 .variantList { font-size: .86rem; padding-inline-start: 1.3rem; }
 .legend li > .both { width: auto; min-width: 1.9rem; padding-inline: .15rem; }
 .adapted { background: #f2d29d; color: #573000; }
@@ -139,6 +186,8 @@
 }
 
 @media print {
+  .matrixFilters, .matrixModes, .matrixPagination, .matrixFooter { display: none; }
+  .skeleton, .navigationStatus, .loadingNotice { display: none; }
   .panel { break-inside: avoid; }
   .track { print-color-adjust: exact; }
   .matrixScroll { overflow: visible; }

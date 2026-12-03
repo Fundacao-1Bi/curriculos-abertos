@@ -79,16 +79,43 @@ export function versionEvidence(national: string | null, local: string | null, u
   };
 }
 
-/** Read-only edition-wide inventory for national IDs in an already resolved public edition. */
-export async function stateVersions(publication: string, nationalIds: string[], { includeText = false } = {}): Promise<Map<string, LinkedState[]>> {
+const nationalCodeSql = "'^(EI|EF|EM)[0-9]{2}[A-Z]{2,3}[0-9]{2,3}$'";
+
+async function readStateVersions(publication: string, nationalIds?: string[], includeText = false): Promise<Map<string, LinkedState[]>> {
   const versions = new Map<string, Map<UF, LinkedState>>();
-  for (const id of nationalIds) versions.set(id, new Map());
-  if (!versions.size) return new Map();
+  for (const id of nationalIds ?? []) versions.set(id, new Map());
+  if (nationalIds?.length === 0) return new Map();
+  const bulk = nationalIds === undefined;
+  // The edition-wide read scans local codes once and joins on their possible prefixes.
+  // Small lookups can use the existing trigram index for their few national codes.
+  const codeCandidates = bulk ? `
+    SELECT n.id, n.code, l.id, l.uf, l.code, NULL::jsonb
+    FROM local_codes l
+    CROSS JOIN LATERAL (VALUES (l.search_code), (
+      CASE WHEN left(l.search_code, 2) = lower(l.uf)
+        THEN regexp_replace(substr(l.search_code, 3), '^[-.‐‑–—]', '') END
+    )) prefix(value)
+    CROSS JOIN (SELECT DISTINCT length(search_code) AS size FROM references_by_code) lengths
+    JOIN references_by_code n ON n.search_code = left(prefix.value, lengths.size)` : `
+    SELECT n.id, n.code, l.id, l.uf, l.code, NULL::jsonb
+    FROM references_by_code n
+    JOIN items l ON l.publication_id = $1 AND l.uf <> 'BR' AND l.kind = ANY($2::text[])
+      AND curriculum_search_code(l.code) LIKE '%' || n.search_code || '%'`;
   type Row = {national_id: string; national_code: string | null; local_id: string; uf: UF; code: string | null; links: Link[]; text?: string};
   const {rows} = await pool.query<Row>(`
     WITH national AS MATERIALIZED (
-      SELECT id, code FROM items WHERE publication_id = $1 AND id = ANY($2::text[]) AND uf = 'BR'
-    ), candidates AS (
+      SELECT id, code FROM items WHERE publication_id = $1 AND uf = 'BR'
+        AND ${bulk ? 'kind = ANY($2::text[])' : 'id = ANY($3::text[])'}
+    ), references_by_code AS MATERIALIZED (
+      SELECT n.id, n.code, curriculum_search_code(n.code) AS search_code
+      FROM national n
+      WHERE n.code ~* ${nationalCodeSql}
+        AND NOT EXISTS (SELECT 1 FROM items other WHERE other.publication_id = $1 AND other.uf = 'BR'
+                        AND other.code = n.code AND other.id <> n.id)
+    ), ${bulk ? `local_codes AS MATERIALIZED (
+      SELECT id, uf, code, curriculum_search_code(code) AS search_code
+      FROM items WHERE publication_id = $1 AND uf <> 'BR' AND kind = ANY($2::text[]) AND code IS NOT NULL
+    ),` : ''} candidates AS (
       SELECT n.id AS national_id, n.code AS national_code, l.id AS local_id, l.uf, l.code,
         jsonb_build_object('type', r.relation_type, 'origin', r.origin, 'rejected', r.publication_status = 'rejected') AS link
       FROM national n
@@ -96,15 +123,9 @@ export async function stateVersions(publication: string, nationalIds: string[], 
       JOIN relations r ON r.publication_id = $1 AND r.id = nm.relation_id
       JOIN relation_members lm ON lm.publication_id = $1 AND lm.relation_id = nm.relation_id AND lm.role <> nm.role
       JOIN items l ON l.publication_id = $1 AND l.id = lm.item_id
-      WHERE l.uf <> 'BR' AND l.kind = ANY($3::text[])
+      WHERE l.uf <> 'BR' AND l.kind = ANY($2::text[])
       UNION ALL
-      SELECT n.id, n.code, l.id, l.uf, l.code, NULL::jsonb
-      FROM national n
-      JOIN items l ON l.publication_id = $1 AND l.uf <> 'BR' AND l.kind = ANY($3::text[])
-        AND curriculum_search_code(l.code) LIKE '%' || curriculum_search_code(n.code) || '%'
-      WHERE n.code ~* '^(EI|EF|EM)[0-9]{2}[A-Z]{2,3}[0-9]{2,3}$'
-        AND NOT EXISTS (SELECT 1 FROM items other WHERE other.publication_id = $1 AND other.uf = 'BR'
-                        AND other.code = n.code AND other.id <> n.id)
+      ${codeCandidates}
     ), grouped AS (
       SELECT national_id, national_code, local_id, uf, code,
         coalesce(jsonb_agg(DISTINCT link) FILTER (WHERE link IS NOT NULL), '[]'::jsonb) AS links
@@ -113,15 +134,26 @@ export async function stateVersions(publication: string, nationalIds: string[], 
     SELECT g.* ${includeText ? ', occurrence.text' : ''}
     FROM grouped g
     ${includeText ? 'JOIN items occurrence ON occurrence.publication_id = $1 AND occurrence.id = g.local_id' : ''}
-    ORDER BY g.national_id, g.uf, g.code NULLS LAST, g.local_id`, [publication, [...versions.keys()], LEARNING_KINDS]);
+    ORDER BY g.national_id, g.uf, g.code NULLS LAST, g.local_id`, bulk ? [publication, LEARNING_KINDS] : [publication, LEARNING_KINDS, nationalIds]);
 
   for (const row of rows) {
     const evidence = versionEvidence(row.national_code, row.code, row.uf, row.links);
     if (!evidence) continue;
-    const states = versions.get(row.national_id)!;
+    const states = versions.get(row.national_id) ?? new Map<UF, LinkedState>();
     const state = states.get(row.uf) ?? {uf: row.uf, base: [], variants: [], related: []};
     state[evidence.kind].push({id: row.local_id, code: row.code, status: evidence.status, ...(includeText && {text: row.text})});
     states.set(row.uf, state);
+    versions.set(row.national_id, states);
   }
   return new Map(Array.from(versions, ([id, states]) => [id, [...states.values()]]));
+}
+
+/** Read-only edition-wide inventory for national IDs in an already resolved public edition. */
+export function stateVersions(publication: string, nationalIds: string[], { includeText = false } = {}) {
+  return readStateVersions(publication, nationalIds, includeText);
+}
+
+/** Matrix inventory for all national learning records in the edition. */
+export function editionStateVersions(publication: string) {
+  return readStateVersions(publication);
 }

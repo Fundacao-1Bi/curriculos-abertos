@@ -1,14 +1,17 @@
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { analysisItemCounts, analysisRelationCounts, boundedQuery, coverage, nationalMatrix, resolvePublication, searchLearnings } from '@/domain/service';
-import { stateVersions } from '@/domain/state-versions';
+import { cachedMatrixStateVersions, matrixDisciplines } from '@/domain/matrix-versions-cache';
+import { normalize } from '@/domain/normalize';
 import { ExportButton, PrintButton, ShareButton } from '@/components/actions';
-import { UFS, type Query, type UF } from '@/shared/contracts';
+import { MAX_PAGE, UFS, type Query, type UF } from '@/shared/contracts';
+import { AnalysisFilterNavigation, AnalysisResultRegion, MatrixNavigationLink } from './analysis-navigation';
+import { AnalysisChartsSkeleton, AnalysisLoadingNotice, AnalysisMatrixSkeleton } from './analysis-skeleton';
 import { CountChart, type CountSeries } from './count-chart';
 import { CorrespondenceMatrix } from './correspondence-matrix';
 import styles from './charts.module.css';
 import {
-  DataTable, Distribution, Filters, LearningCard, Pagination, Publication,
+  DataTable, Distribution, Filters, LearningCard, Publication,
   format, label, queryFrom, url, type SearchParams,
 } from '@/components/view';
 
@@ -20,6 +23,17 @@ function ranked(rows: CountSeries['rows']) {
 }
 
 type EditionQuery = Query & { publication: string };
+type MatrixSelection = { discipline?: string; showLinks: boolean; page: number; limit: number };
+
+const matrixPath = '/analises';
+const matrixAnchor = '#bncc';
+const matrixPageSizes = [10, 20, 40];
+const defaultMatrixPageSize = 20;
+const legacyMatrixPageSize = 5;
+
+function matrixLink(query: Query, overrides: Query = {}) {
+  return url(matrixPath, query, overrides) + matrixAnchor;
+}
 
 async function DistributionCharts({ query }: { query: EditionQuery }) {
   const data = await analysisItemCounts(query, query.publication);
@@ -65,25 +79,107 @@ async function SearchSample({ query }: { query: EditionQuery }) {
   </details>;
 }
 
-async function Matrix({ query, showLinks }: { query: EditionQuery; showLinks: boolean }) {
-  const matrix = await nationalMatrix({ ...query, limit: query.limit ?? 5 }, query.publication);
-  const versions = showLinks || !matrix.rows.length ? undefined
-    : await stateVersions(query.publication, matrix.rows.map(row => row.national_item.id));
-  const matrixQuery = { ...query, matriz: showLinks ? 'vinculos' : undefined };
+function MatrixPagination({ query, page, limit, total, label = 'Páginas da matriz da BNCC' }: {
+  query: Query; page: number; limit: number; total: number; label?: string;
+}) {
+  const pages = Math.min(MAX_PAGE, Math.ceil(total / limit));
+  return <nav className={styles.matrixPagination} aria-label={label}>
+    <span>Página {format(page)} de {format(pages)}</span>
+    {pages > 1 && <div>
+      {page > 1 && <MatrixNavigationLink rel="prev" href={matrixLink(query, { matriz_pagina: page - 1 })}>← Anterior</MatrixNavigationLink>}
+      {page < pages && <MatrixNavigationLink rel="next" href={matrixLink(query, { matriz_pagina: page + 1 })}>Próxima →</MatrixNavigationLink>}
+    </div>}
+  </nav>;
+}
+
+async function MatrixTable({ query, rows, showLinks }: {
+  query: EditionQuery; rows: Awaited<ReturnType<typeof nationalMatrix>>['rows']; showLinks: boolean;
+}) {
+  const versions = showLinks ? undefined : await cachedMatrixStateVersions(query.publication, rows.map(row => row.national_item.id));
+  return <CorrespondenceMatrix rows={rows} query={query} versions={versions} />;
+}
+
+async function MatrixFilters({ query, controlQuery, selection, legacyLimit }: {
+  query: EditionQuery; controlQuery: Query; selection: MatrixSelection; legacyLimit?: number;
+}) {
+  const { discipline, limit } = selection;
+  const disciplines = await matrixDisciplines(query.publication, query.stage);
+  const components = new Set(disciplines.components.map(normalize));
+  const areas = disciplines.areas.filter(value => !components.has(normalize(value)));
+  const selectedDiscipline = [...disciplines.components, ...areas].find(value => discipline && normalize(value) === normalize(discipline));
+  const formFields = [...new URLSearchParams(url('', controlQuery))];
+  return <AnalysisFilterNavigation scope="matrix">
+    <form action={matrixPath + matrixAnchor} className={styles.matrixFilters} aria-label="Filtros da matriz da BNCC">
+      {formFields.map(([name, value]) => <input key={name} type="hidden" name={name} value={value} />)}
+      <label className={styles.matrixDiscipline}>Disciplina, área ou campo
+        <select name="matriz_disciplina" defaultValue={selectedDiscipline ?? discipline ?? ''}>
+          <option value="">Todas no recorte</option>
+          {discipline && !selectedDiscipline && <option value={discipline}>{discipline}</option>}
+          {disciplines.components.length > 0 && <optgroup label="Disciplinas e campos de experiência">
+            {disciplines.components.map(value => <option key={value} value={value}>{value}</option>)}
+          </optgroup>}
+          {areas.length > 0 && <optgroup label="Áreas do conhecimento">
+            {areas.map(value => <option key={value} value={value}>{value}</option>)}
+          </optgroup>}
+        </select>
+      </label>
+      <label>Linhas por página
+        <select name="matriz_limite" defaultValue={legacyLimit ? '' : limit}>
+          {legacyLimit && <option value="">{format(legacyLimit)}</option>}
+          {matrixPageSizes.map(size => <option key={size} value={size}>{size}</option>)}
+        </select>
+      </label>
+      <button type="submit">Aplicar à matriz</button>
+    </form>
+  </AnalysisFilterNavigation>;
+}
+
+async function MatrixResults({ query, matrixQuery, selection }: {
+  query: EditionQuery; matrixQuery: Query; selection: MatrixSelection;
+}) {
+  const { discipline, showLinks, page, limit } = selection;
+  const matrix = await nationalMatrix({ ...query, page, limit }, query.publication, { discipline, versionsOnly: !showLinks });
+  const found = matrix.rows.length;
   return <>
     {matrix.scope.mode === 'local_reference_projection' &&
       <p className="muted">A lista reúne aprendizagens da BNCC que têm vínculo com os registros locais selecionados.</p>}
-    {matrix.rows.length > 0 ? <>
-      <nav className={styles.matrixModes} aria-label="Comparação apresentada na matriz">
-        <Link href={url('/analises', query) + '#bncc'} aria-current={!showLinks ? 'page' : undefined}>Base e adaptações</Link>
-        <Link href={url('/analises', query, {matriz:'vinculos'}) + '#bncc'} aria-current={showLinks ? 'page' : undefined}>Evidência dos vínculos</Link>
-      </nav>
+    {found > 0 ? <>
       <p className="muted">{showLinks
         ? 'Cada célula mostra a evidência do vínculo para os registros que atendem aos filtros.'
-        : 'Os filtros selecionam as aprendizagens das linhas. Para cada uma, as 27 colunas mostram a base e as adaptações encontradas em toda a edição.'}</p>
-      <CorrespondenceMatrix rows={matrix.rows} query={query} versions={versions} />
-      <Pagination total={matrix.total} page={matrix.page} limit={matrix.limit} path="/analises" query={matrixQuery} />
-    </> : <p>Nenhuma aprendizagem da BNCC foi encontrada para estes filtros. <Link href={url('/buscar', query, { page: 1, exibir: 'registros' })}>Consultar os registros do catálogo</Link></p>}
+        : 'As 27 colunas mostram a base e as adaptações encontradas em toda a edição.'}</p>
+      <div className={styles.matrixHeader}>
+        <p>Mostrando {format((page - 1) * limit + 1)}–{format((page - 1) * limit + found)} de {format(matrix.total)} {matrix.total === 1 ? 'aprendizagem' : 'aprendizagens'}</p>
+        <MatrixPagination query={matrixQuery} page={page} limit={limit} total={matrix.total} />
+      </div>
+      <AnalysisResultRegion scope="matrix">
+        <Suspense fallback={<AnalysisMatrixSkeleton label="Carregando as versões nas UFs…" />}>
+          <MatrixTable rows={matrix.rows} query={query} showLinks={showLinks} />
+        </Suspense>
+      </AnalysisResultRegion>
+      {matrix.total > limit && <div className={styles.matrixFooter}>
+        <MatrixPagination query={matrixQuery} page={page} limit={limit} total={matrix.total} label="Páginas da matriz após a tabela" />
+      </div>}
+    </> : matrix.total > 0 ? <p>Esta página está fora do recorte. <MatrixNavigationLink href={matrixLink(matrixQuery, { matriz_pagina: undefined })}>Ir para a primeira página</MatrixNavigationLink></p>
+      : <p>Nenhuma aprendizagem da BNCC foi encontrada para estes filtros. <Link href={url('/buscar', query, { page: 1, exibir: 'registros' })}>Consultar os registros do catálogo</Link></p>}
+  </>;
+}
+
+function Matrix({ query, selection }: { query: EditionQuery; selection: MatrixSelection }) {
+  const { discipline, showLinks, page, limit } = selection;
+  const legacyLimit = matrixPageSizes.includes(limit) ? undefined : limit;
+  const controlQuery = { ...query, matriz: showLinks ? 'vinculos' : undefined, limit: legacyLimit };
+  const matrixQuery = { ...controlQuery, matriz_disciplina: discipline, matriz_limite: legacyLimit ? undefined : limit, matriz_pagina: page > 1 ? page : undefined };
+  return <>
+    <nav className={styles.matrixModes} aria-label="Comparação apresentada na matriz">
+      <MatrixNavigationLink href={matrixLink(matrixQuery, { matriz: undefined })} aria-current={!showLinks ? 'page' : undefined}>Base e adaptações</MatrixNavigationLink>
+      <MatrixNavigationLink href={matrixLink(matrixQuery, { matriz: 'vinculos' })} aria-current={showLinks ? 'page' : undefined}>Evidência dos vínculos</MatrixNavigationLink>
+    </nav>
+    <Suspense fallback={<AnalysisLoadingNotice>Carregando os filtros da matriz…</AnalysisLoadingNotice>}>
+      <MatrixFilters query={query} controlQuery={controlQuery} selection={selection} legacyLimit={legacyLimit} />
+    </Suspense>
+    <Suspense fallback={<AnalysisMatrixSkeleton />}>
+      <MatrixResults query={query} matrixQuery={matrixQuery} selection={selection} />
+    </Suspense>
   </>;
 }
 
@@ -118,13 +214,17 @@ async function CoverageDetails({ query }: { query: EditionQuery }) {
   </details> : <p className="muted">A edição não detalha a cobertura para esta seleção.</p>;
 }
 
-function Loading({ children }: { children: string }) {
-  return <p className="muted" role="status">{children}</p>;
-}
-
 export default async function Analyses({ searchParams }: { searchParams: SearchParams }) {
-  const { matriz, ...query } = await queryFrom(searchParams);
-  boundedQuery(query);
+  const { matriz, matriz_disciplina, matriz_limite, matriz_pagina, page: legacyPage, limit: legacyLimit, ...query } = await queryFrom(searchParams);
+  boundedQuery({ ...query, page: legacyPage, limit: legacyLimit });
+  const matrixPage = Number(matriz_pagina ?? legacyPage ?? 1);
+  const defaultPageSize = legacyPage !== undefined && matriz_pagina === undefined ? legacyMatrixPageSize : defaultMatrixPageSize;
+  const selection: MatrixSelection = {
+    discipline: typeof matriz_disciplina === 'string' && matriz_disciplina.length <= 500 ? matriz_disciplina.trim() || undefined : undefined,
+    showLinks: matriz === 'vinculos',
+    limit: matrixPageSizes.find(size => String(size) === matriz_limite) ?? legacyLimit ?? defaultPageSize,
+    page: Number.isSafeInteger(matrixPage) && matrixPage >= 1 && matrixPage <= MAX_PAGE ? matrixPage : 1,
+  };
   const publication = await resolvePublication(query.publication);
   const fixed = { ...query, publication };
   return <>
@@ -132,22 +232,26 @@ export default async function Analyses({ searchParams }: { searchParams: SearchP
       <h1>Dados do catálogo</h1>
       <p className="lead">Consulte a distribuição dos registros curriculares e os vínculos com a BNCC.</p>
     </header>
-    <Filters action="/analises" query={fixed} compact />
+    <AnalysisFilterNavigation scope="page"><Filters action="/analises" query={fixed} compact /></AnalysisFilterNavigation>
     <section className="section" aria-label="Distribuição dos registros">
-      <Suspense fallback={<Loading>Carregando os gráficos…</Loading>}>
-        <DistributionCharts query={fixed} />
-      </Suspense>
-      {query.q && <Suspense fallback={null}><SearchSample query={fixed} /></Suspense>}
+      <AnalysisResultRegion scope="page">
+        <Suspense fallback={<AnalysisChartsSkeleton />}>
+          <DistributionCharts query={fixed} />
+        </Suspense>
+        {query.q && <Suspense fallback={null}><SearchSample query={fixed} /></Suspense>}
+      </AnalysisResultRegion>
     </section>
     <section className="section" aria-labelledby="bncc">
       <div className="section-heading">
         <h2 id="bncc">A BNCC nos currículos</h2>
         <p>Selecione uma aprendizagem para ler os textos estaduais e consultar suas fontes.</p>
       </div>
-      <Suspense fallback={<Loading>Carregando a comparação da BNCC…</Loading>}>
-        <Matrix query={fixed} showLinks={matriz === 'vinculos'} />
-      </Suspense>
-      <Suspense fallback={null}><RelationDistributions query={fixed} /></Suspense>
+      <Matrix query={fixed} selection={selection} />
+      <AnalysisResultRegion scope="page">
+        <Suspense fallback={<AnalysisLoadingNotice>Carregando os vínculos…</AnalysisLoadingNotice>}>
+          <RelationDistributions query={fixed} />
+        </Suspense>
+      </AnalysisResultRegion>
     </section>
     <section className="section" aria-labelledby="cobertura">
       <div className="section-heading">
@@ -155,7 +259,11 @@ export default async function Analyses({ searchParams }: { searchParams: SearchP
         <Link href={url('/fontes', { publication, uf: query.uf, stage: query.stage })}>Consultar fontes</Link>
       </div>
       <p>Os documentos disponíveis variam por estado, etapa e componente. A tabela considera apenas esses três filtros.</p>
-      <Suspense fallback={null}><CoverageDetails query={fixed} /></Suspense>
+      <AnalysisResultRegion scope="page">
+        <Suspense fallback={<AnalysisLoadingNotice>Carregando a cobertura dos documentos…</AnalysisLoadingNotice>}>
+          <CoverageDetails query={fixed} />
+        </Suspense>
+      </AnalysisResultRegion>
     </section>
     <div className="toolbar">
       <ShareButton publication={publication} /><PrintButton /><ExportButton query={{ ...fixed, view: 'analyses' }} format="json" />

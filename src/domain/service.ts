@@ -10,6 +10,7 @@ import {catalogueStage,catalogueSources} from './uf-catalogue';
 import {comparisonColumnFilters,comparisonSearchFilters} from './comparison-filters';
 import { normalize } from './normalize';
 import {parseAgeMonths} from './age';
+import { queryCache } from './query-cache';
 import {LEARNING_KINDS,isLearningKind,itemKindCategory,summarizeKindCategories,ITEM_KIND_POLICY,ITEM_KIND_CATEGORY_LABELS} from './item-kinds';
 export { DomainError } from './errors';
 export { importBundle, setDefaultPublication, validateBundle } from './publication';
@@ -44,12 +45,14 @@ export async function resolvePublication(publication?:string):Promise<string> {
  return selected[0].publication_id;
 }
 async function coverageRows(id:string):Promise<Record<string,unknown>[]> {const r=await pool.query('SELECT payload FROM publication_coverage WHERE publication_id=$1 ORDER BY row_index',[id]);return r.rows.map(x=>x.payload as Record<string,unknown>);}
-async function coverageContext(id:string){const[rows,sources,publication]=await Promise.all([coverageRows(id),pool.query('SELECT payload FROM sources WHERE publication_id=$1 ORDER BY uf,id',[id]),pool.query("SELECT payload->'content_identity' AS content_identity FROM publications WHERE id=$1",[id])]);return{rows,sources:sources.rows.map(row=>row.payload as Source),contentIdentity:publication.rows[0]?.content_identity};}
+async function readCoverageContext(id:string){const[rows,sources,publication]=await Promise.all([coverageRows(id),pool.query('SELECT payload FROM sources WHERE publication_id=$1 ORDER BY uf,id',[id]),pool.query("SELECT payload->'content_identity' AS content_identity FROM publications WHERE id=$1",[id])]);return{rows,sources:sources.rows.map(row=>row.payload as Source),contentIdentity:publication.rows[0]?.content_identity};}
+const coverageByEdition=queryCache<Awaited<ReturnType<typeof readCoverageContext>>>(2);
+function coverageContext(id:string){const load=()=>readCoverageContext(id);return coverageByEdition(id,load)??load();}
 function coverageComplete(rows:Record<string,unknown>[],sources:Source[],contentIdentity:unknown,uf:string,stage?:string,component?:string):boolean {const selected=rows.filter(row=>row.uf===uf&&(stage===undefined||row.stage===stage)&&(component===undefined||row.component===component));return selected.length>0&&coverageInventoryConsistent(rows,sources,uf,stage,component)&&selected.every(row=>coverageRowReadiness(rows,sources,contentIdentity,row));}
 export function nextPage(q:Query,publication:string,total:number) {const page=Number(q.page??1),limit=Number(q.limit??25);if(page*limit>=total||paginationLimit(page,limit,total))return null;const p=new URLSearchParams();for(const[k,v]of Object.entries({...q,publication,page:page+1,limit}))if(v!==undefined&&v!==null)p.set(k,String(v));return'/api/v1/aprendizagens?'+p.toString();}
 function result<T>(publication:string,data:T,extra:Record<string,unknown>={}):Result<T>{return{publication,data,...extra};}
 interface Filter {where:string; values:unknown[]; rank:string;}
-export function itemFilter(q:Query,publication:string,alias='i'):Filter {
+export function itemFilter(q:Query,publication:string,alias='i',positionDiscipline?:string):Filter {
  const values:unknown[]=[publication],conditions=[`${alias}.publication_id=$1`];
  const bind=(v:unknown)=>{values.push(v);return'$'+values.length;};
  if(q.uf)conditions.push(`${alias}.uf=ANY(${bind(String(q.uf).split(','))}::text[])`);
@@ -61,7 +64,8 @@ export function itemFilter(q:Query,publication:string,alias='i'):Filter {
  if(q.national_id)conditions.push(`EXISTS(SELECT 1 FROM relation_members local_member JOIN relation_members national_member ON national_member.publication_id=local_member.publication_id AND national_member.relation_id=local_member.relation_id WHERE local_member.publication_id=${alias}.publication_id AND local_member.item_id=${alias}.id AND national_member.item_id=${bind(q.national_id)})`);
  const positionConditions:string[]=[];
  if(q.stage)positionConditions.push(`p->>'stage'=${bind(q.stage)}`);
- if(q.component){const term=bind(normalize(String(q.component)));positionConditions.push(`(lower(unaccent(coalesce(p->>'component','')))=${term} OR lower(unaccent(coalesce(p->>'area','')))=${term})`);}
+ const disciplines=new Set([q.component,positionDiscipline].filter(Boolean).map(value=>normalize(String(value))));
+ for(const discipline of disciplines){const term=bind(discipline);positionConditions.push(`(lower(unaccent(coalesce(p->>'component','')))=${term} OR lower(unaccent(coalesce(p->>'area','')))=${term})`);}
  if(q.area)positionConditions.push(`lower(unaccent(coalesce(p->>'area','')))=${bind(normalize(String(q.area)))}`);
  if(q.age_group){const ageLabel=bind(normalize(String(q.age_group)));const group="btrim(regexp_replace(lower(unaccent(coalesce(p->>'age_group',''))),'[[:space:]]+',' ','g'))",label="btrim(regexp_replace(lower(unaccent(coalesce(p->>'age_label',''))),'[[:space:]]+',' ','g'))";const match=`(${group}=${ageLabel} OR ${label}=${ageLabel})`;positionConditions.push(q.include_unknown_positions===true||q.include_unknown_positions==='true'?`(${match} OR (${group}='' AND ${label}=''))`:match);}
  if(q.age_months!==undefined){const range=parseAgeMonths(q.age_months),lo=bind(range.min),hi=bind(range.max);const ageMin="CASE WHEN p->>'age_min_months' ~ '^[0-9]{1,4}$' THEN (p->>'age_min_months')::integer END",ageMax="CASE WHEN p->>'age_max_months' ~ '^[0-9]{1,4}$' THEN (p->>'age_max_months')::integer END";const known=`(${ageMin})>=0 AND (${ageMax})<=1800 AND (${ageMin})<=(${ageMax}) AND jsonb_typeof(p->'age_evidence')='array' AND p->'age_evidence'<>'[]'::jsonb`;const overlap=`((${known}) AND (${ageMin})<=${hi} AND (${ageMax})>=${lo})`;positionConditions.push(q.include_unknown_positions===true||q.include_unknown_positions==='true'?`(${overlap} OR (${ageMin}) IS NULL OR (${ageMax}) IS NULL OR p->'age_evidence' IS NULL OR p->'age_evidence'='null'::jsonb OR p->'age_evidence'='[]'::jsonb)`:overlap);}
@@ -74,7 +78,7 @@ export function itemFilter(q:Query,publication:string,alias='i'):Filter {
  // explicitly included because that path also admits empty position arrays.
  if(q.stage&&!includeUnknownPositions)conditions.push(`${alias}.positions @> ${bind(JSON.stringify([{stage:q.stage}]))}::jsonb`);
  if(positionConditions.length){const positioned=`EXISTS(SELECT 1 FROM jsonb_array_elements(${alias}.positions) p WHERE ${positionConditions.join(' AND ')})`;const includeUnknown=includeUnknownPositions;
-  if(includeUnknown&&!q.area&&!q.period){const sourceContext=[`sx.publication_id=${alias}.publication_id`,`sx.id=${alias}.source_id`];if(q.stage)sourceContext.push(`sx.payload->'stages' @> ${bind(JSON.stringify([q.stage]))}::jsonb`);if(q.component)sourceContext.push(`jsonb_array_length(sx.payload->'components')=1 AND lower(unaccent(sx.payload->'components'->>0))=${bind(normalize(String(q.component)))}`);conditions.push(`(${positioned} OR (jsonb_array_length(${alias}.positions)=0 AND EXISTS(SELECT 1 FROM sources sx WHERE ${sourceContext.join(' AND ')})))`);}else conditions.push(positioned);
+  if(includeUnknown&&!q.area&&!q.period&&!positionDiscipline){const sourceContext=[`sx.publication_id=${alias}.publication_id`,`sx.id=${alias}.source_id`];if(q.stage)sourceContext.push(`sx.payload->'stages' @> ${bind(JSON.stringify([q.stage]))}::jsonb`);if(q.component)sourceContext.push(`jsonb_array_length(sx.payload->'components')=1 AND lower(unaccent(sx.payload->'components'->>0))=${bind(normalize(String(q.component)))}`);conditions.push(`(${positioned} OR (jsonb_array_length(${alias}.positions)=0 AND EXISTS(SELECT 1 FROM sources sx WHERE ${sourceContext.join(' AND ')})))`);}else conditions.push(positioned);
  }
  let rank='(0+0)';let searchPredicates:string[]=[];
  if(q.q&&normalize(String(q.q))){
@@ -234,31 +238,39 @@ export async function compare(input:Query&{ufs:string[]},options:{unpaginated?:b
 type CountRow<Value extends string | null> = {value:Value;count:number};
 
 /** Count every item once per position label, including explicitly missing labels. */
-export async function analysisItemCounts(q:Query,publication:string) {
- const f=itemFilter(q,publication);
+async function readAnalysisItemCounts(f:Filter) {
  type Dimension='total'|'uf'|'kind'|'stage'|'component'|'year'|'age';
  const {rows}=await pool.query<CountRow<string|null>&{dimension:Dimension;occurrences:number|null}>(`
   WITH filtered AS MATERIALIZED (
-   SELECT i.uf,i.kind,i.positions FROM items i WHERE ${f.where}
+   SELECT i.uf,i.kind,i.positions,jsonb_array_length(i.positions) AS position_count
+   FROM items i WHERE ${f.where}
   ), item_counts AS (
    SELECT CASE WHEN grouping(uf)=0 THEN 'uf' WHEN grouping(kind)=0 THEN 'kind' ELSE 'total' END AS dimension,
-     coalesce(uf,kind) AS value,count(*)::int AS count,
-     coalesce(sum(jsonb_array_length(positions)),0)::int AS occurrences
+     coalesce(uf,kind) AS value,count(*)::int AS count,coalesce(sum(position_count),0)::int AS occurrences
    FROM filtered GROUP BY GROUPING SETS ((),(uf),(kind))
-  ), position_counts AS (
-   SELECT series.dimension,label.value,count(*)::int AS count,NULL::int AS occurrences
-   FROM filtered
-   CROSS JOIN LATERAL (
-    SELECT array_agg(DISTINCT p->>'stage') AS stages,array_agg(DISTINCT p->>'component') AS components,
-      array_agg(DISTINCT p->>'year_label') AS years,array_agg(DISTINCT p->>'age_group') AS ages
+  ), single_positions AS (
+   SELECT positions->0->>'stage' AS stage,positions->0->>'component' AS component,
+     positions->0->>'year_label' AS year_label,positions->0->>'age_group' AS age_group
+   FROM filtered WHERE position_count=1
+  ), label_counts AS (
+   SELECT CASE WHEN grouping(stage)=0 THEN 'stage' WHEN grouping(component)=0 THEN 'component'
+     WHEN grouping(year_label)=0 THEN 'year' ELSE 'age' END AS dimension,
+     coalesce(stage,component,year_label,age_group) AS value,count(*) AS count
+   FROM single_positions GROUP BY GROUPING SETS ((stage),(component),(year_label),(age_group))
+   UNION ALL
+   SELECT label.dimension,label.value,count(*) AS count
+   FROM filtered CROSS JOIN LATERAL (
+    SELECT DISTINCT labels.dimension,labels.value
     FROM jsonb_array_elements(filtered.positions) p
-   ) labels
-   CROSS JOIN LATERAL (VALUES ('stage',labels.stages),('component',labels.components),
-                             ('year',labels.years),('age',labels.ages)) series(dimension,labels)
-   CROSS JOIN LATERAL unnest(series.labels) label(value)
-   GROUP BY series.dimension,label.value
+    CROSS JOIN LATERAL (VALUES ('stage',p->>'stage'),('component',p->>'component'),
+                               ('year',p->>'year_label'),('age',p->>'age_group')) labels(dimension,value)
+   ) label WHERE position_count>1
+   GROUP BY label.dimension,label.value
   )
-  SELECT * FROM item_counts UNION ALL SELECT * FROM position_counts ORDER BY dimension,value`,f.values);
+  SELECT * FROM item_counts
+  UNION ALL
+  SELECT dimension,value,sum(count)::int,NULL::int FROM label_counts GROUP BY dimension,value
+  ORDER BY dimension,value`,f.values);
  const counts=(dimension:Dimension)=>rows.filter(row=>row.dimension===dimension).map(({value,count})=>({value,count}));
  const knownCounts=(dimension:'uf'|'kind')=>counts(dimension).filter((row):row is CountRow<string>=>row.value!==null);
  const total=rows.find(row=>row.dimension==='total');
@@ -270,14 +282,19 @@ export async function analysisItemCounts(q:Query,publication:string) {
 }
 
 /** Aggregate each relation once, even when several members satisfy the item filters. */
-export async function analysisRelationCounts(q:Query,publication:string) {
- const f=itemFilter(q,publication);
+async function readAnalysisRelationCounts(f:Filter) {
+ // With no item predicates, the member-to-item foreign key already proves membership in the edition.
+ const cohort=f.values.length===1 ? `
+  FROM relations r WHERE r.publication_id=$1 AND EXISTS (
+   SELECT 1 FROM relation_members m WHERE m.publication_id=$1 AND m.relation_id=r.id
+  )` : `
+  FROM matching_relations m JOIN relations r ON r.publication_id=$1 AND r.id=m.relation_id`;
  const {rows}=await pool.query<CountRow<string>&{dimension:string}>(`
-  WITH matching_relations AS MATERIALIZED (
+  ${f.values.length>1 ? `WITH matching_relations AS (
    SELECT DISTINCT m.relation_id FROM items i
    JOIN relation_members m ON m.publication_id=i.publication_id AND m.item_id=i.id
    WHERE ${f.where}
-  )
+  )` : ''}
   SELECT CASE
     WHEN grouping(r.relation_type)=0 THEN 'relation_type'
     WHEN grouping(r.origin)=0 THEN 'origin'
@@ -287,7 +304,7 @@ export async function analysisRelationCounts(q:Query,publication:string) {
     ELSE 'total' END AS dimension,
    coalesce(r.relation_type,r.origin,r.pedagogical_review_status,r.technical_validation_status,r.publication_status) AS value,
    count(*)::int AS count
-  FROM matching_relations m JOIN relations r ON r.publication_id=$1 AND r.id=m.relation_id
+  ${cohort}
   GROUP BY GROUPING SETS ((),(r.relation_type),(r.origin),(r.pedagogical_review_status),
                          (r.technical_validation_status),(r.publication_status))`,f.values);
  const counts=(dimension:string)=>rows.filter(row=>row.dimension===dimension)
@@ -297,6 +314,23 @@ export async function analysisRelationCounts(q:Query,publication:string) {
   by_relation_type:counts('relation_type'),by_origin:counts('origin'),by_review:counts('review'),
   by_technical_validation:counts('technical_validation'),by_publication_status:counts('publication_status'),
  };
+}
+
+const itemCountsCache=queryCache<Awaited<ReturnType<typeof readAnalysisItemCounts>>>(32);
+const relationCountsCache=queryCache<Awaited<ReturnType<typeof readAnalysisRelationCounts>>>(32);
+
+// Use the actual predicates and bindings from itemFilter. Pagination, display
+// options and equivalent spellings then reuse the same immutable counts.
+const analysisFilterKey=(filter:Filter)=>JSON.stringify([filter.where,filter.values]);
+
+export function analysisItemCounts(q:Query,publication:string) {
+ const filter=itemFilter(q,publication),load=()=>readAnalysisItemCounts(filter);
+ return itemCountsCache(analysisFilterKey(filter),load)??load();
+}
+
+export function analysisRelationCounts(q:Query,publication:string) {
+ const filter=itemFilter(q,publication),load=()=>readAnalysisRelationCounts(filter);
+ return relationCountsCache(analysisFilterKey(filter),load)??load();
 }
 
 export async function analyses(input:Query={},options:{unpaginated?:boolean}={}) {
@@ -334,15 +368,18 @@ async function matrixContext(q:Query,publication:string) {
  const projection=(await pool.query(query,values)).rows[0] as {local_items_consulted:number;local_learning_items:number;local_items_with_identified_link:number;national_ids:string[];ufs_with_items:string[]};
  return{local:true,selectedUfs,common,identified,cohortQuery,projection};
 }
-export async function nationalMatrix(q:Query,publication:string,options:{unpaginated?:boolean}={}) {
+export async function nationalMatrix(q:Query,publication:string,options:{unpaginated?:boolean;discipline?:string;versionsOnly?:boolean}={}) {
  const context=await matrixContext(q,publication),excludedKind=Boolean(q.kind&&!isLearningKind(q.kind));
  const nationalQuery=boundedQuery(context.local?{publication,uf:'BR',page:q.page,limit:q.limit,...(excludedKind?{kind:q.kind}:{})}:{...q,uf:'BR',publication});
- const f=itemFilter(nationalQuery,publication),values:unknown[]=[...f.values,[...LEARNING_KINDS]];let where=f.where+` AND i.kind=ANY($${values.length}::text[])`;
+ // The matrix discipline selects national rows while the local cohort and link columns retain their existing filters.
+ const rowQuery=options.discipline&&context.local?{...nationalQuery,stage:q.stage}:nationalQuery;
+ const f=itemFilter(rowQuery,publication,'i',options.discipline),values:unknown[]=[...f.values,[...LEARNING_KINDS]];let where=f.where+` AND i.kind=ANY($${values.length}::text[])`;
  if(context.local){values.push(context.projection?.national_ids??[]);where+=` AND i.id=ANY($${values.length}::text[])`;}
  const total=(await pool.query(`SELECT count(*)::int total FROM items i WHERE ${where}`,values)).rows[0].total as number;
  const nationalRows=options.unpaginated?await pool.query(`SELECT i.payload FROM items i WHERE ${where} ORDER BY ${f.rank} DESC,i.code NULLS LAST,i.id`,values):await pool.query(`SELECT i.payload FROM items i WHERE ${where} ORDER BY ${f.rank} DESC,i.code NULLS LAST,i.id LIMIT $${values.length+1} OFFSET $${values.length+2}`,[...values,nationalQuery.limit,(nationalQuery.page-1)*nationalQuery.limit]);
  const national=nationalRows.rows.map(r=>r.payload as Learning),nationalIds=national.map(i=>i.id);
- const [cover,relationRows]=nationalIds.length?await Promise.all([
+ // Base and adaptation cells use the independent edition-wide version inventory.
+ const [cover,relationRows]=nationalIds.length&&!options.versionsOnly?await Promise.all([
   coverageContext(publication),
   pool.query(`SELECT DISTINCT r.payload FROM relations r JOIN relation_members m ON m.publication_id=r.publication_id AND m.relation_id=r.id WHERE r.publication_id=$1 AND m.item_id=ANY($2::text[]) ORDER BY r.payload`,[publication,nationalIds]).then(found=>found.rows),
  ]):[undefined,[]];
