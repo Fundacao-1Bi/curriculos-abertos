@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { migrate } from '../scripts/migrate';
 import { pool } from '../src/db/client';
 import { importBundle,setDefaultPublication,validateBundle } from '../src/domain/publication';
+import { searchGroupedLearnings } from '../src/domain/grouped-search';
 import { publishVisibility } from '../src/domain/visibility';
 import { searchLearnings,getLearning,batchLearnings,listUfs,listCurricula,getStructure,listSources,getSource,listPublications,coverage,listRelations,panorama,compare,analyses,exportData } from '../src/domain/service';
 import { csvCell } from '../src/domain/normalize';
@@ -15,6 +16,30 @@ const item=(id:string,uf:'BR'|'SP'|'RJ',code:string,years:number[]|null,text:str
 const bundle:Bundle={id:'test-publication-1',schema_version:'1.0.0',created_at:'2026-10-28T00:00:00Z',extraction_revision:'test-1',mapping_revision:'test-1',sources:[source('BR'),source('SP'),source('RJ')],items:[item('br-a','BR','EF69MA01',[6,7,8,9],'Relações de proporção e números.'),item('sp-a','SP','EF69MA01-A',[6,7,8,9],'Relações de proporção na alimentação.'),item('sp-b','SP','SP69MA01*',[6,7,8,9],'Analisar frações e operações.'),item('rj-a','RJ','EF69MA01',null,'Estudar relações e proporções.')],relations:[{id:'r1',members:[{item_id:'sp-a',role:'source',scope:'part'},{item_id:'sp-b',role:'source',scope:'part'},{item_id:'br-a',role:'target',scope:'reference'}],relation_type:'desdobramento',origin:'source_declaration',technical_validation_status:'verified',pedagogical_review_status:'not_reviewed',publication_status:'published',method:'TEST',evidence:[]},{id:'r2',members:[{item_id:'rj-a',role:'source',scope:'part'},{item_id:'br-a',role:'target',scope:'reference'}],relation_type:'referencia_nacional',origin:'source_declaration',technical_validation_status:'verified',pedagogical_review_status:'not_reviewed',publication_status:'published',method:'TEST',evidence:[]}],coverage:[{uf:'SP',stage:'EF',ready:false,reconciled:false,expected_parts:2,processed_parts:1}],changelog:[]};
 before(async()=>{if(!allowed)return;const name=testDatabaseName(process.env.DATABASE_URL);const current=await pool.query('SELECT current_database() AS name');if(current.rows[0]?.name!==name)throw Error('Connected database differs from owned test target.');await pool.query('DROP SCHEMA public CASCADE');await pool.query('CREATE SCHEMA public');await migrate();await importBundle(bundle,{makeDefault:true});});
 after(async()=>{await pool.end();});
+test('search cards group before pagination and keep state-specific codes and the full publication coverage', {skip:!allowed}, async () => {
+ const search = {publication:bundle.id, component:'Matemática', limit:1};
+ const first = await searchGroupedLearnings(search);
+ assert.equal(first.recordsTotal, 4);
+ assert.equal(first.total, 3);
+ assert.equal(first.data[0].item.id, 'br-a');
+ const status = 'correspondencia_documentada';
+ const states = [
+   {uf:'RJ', base:[{id:'rj-a', code:'EF69MA01', status}], variants:[], related:[]},
+   {uf:'SP', base:[], variants:[{id:'sp-a', code:'EF69MA01-A', status},{id:'sp-b', code:'SP69MA01*', status}], related:[]},
+ ];
+ assert.deepEqual(first.data[0].linkedUfs, states);
+ const second = await searchGroupedLearnings({...search, page:2});
+ assert.equal(second.data[0].item.id, 'sp-a');
+ assert.equal(second.data[0].linkedUfs, null);
+ // A local wording can select the national card while the UF comparison still covers the entire edition.
+ const byWording = await searchGroupedLearnings({...search, q:'Estudar relações e proporções'});
+ assert.equal(byWording.recordsTotal, 1);
+ assert.equal(byWording.data[0].item.id, 'br-a');
+ assert.deepEqual(byWording.data[0].linkedUfs, states);
+ const beyond = await searchGroupedLearnings({...search, page:4});
+ assert.deepEqual(beyond.data, []);
+ assert.equal(beyond.total, 3);
+});
 test('bundle validation rejects duplicate IDs, dangling sources and missing localizers',()=>{validateBundle(bundle);assert.throws(()=>validateBundle({...bundle,items:[...bundle.items,bundle.items[0]]}),/duplicado/);assert.throws(()=>validateBundle({...bundle,items:[{...bundle.items[0],uf:'SP'}]}),/UF divergente/);assert.throws(()=>validateBundle({...bundle,items:[{...bundle.items[0],positions:[{...bundle.items[0].positions[0],stage:'EM'}]}]}),/Etapa divergente/);assert.throws(()=>validateBundle({...bundle,items:[{...bundle.items[0],pedagogical_review_status:'human_reviewed'}]}),/sem evento humano/);assert.throws(()=>validateBundle({...bundle,items:[{...bundle.items[0],source_id:'missing'}]}),/não encontrada/);assert.throws(()=>validateBundle({...bundle,items:[{...bundle.items[0],evidence:[{source_id:'test-source-BR',page:null,printed_page:null,section:null,excerpt:'test'}]}]}),/Localizador/);});
 test('CSV neutralizes executable formulas and quotes without altering canonical JSON',()=>{assert.equal(csvCell('=SUM(1,2)'),`"'=SUM(1,2)"`);assert.equal(csvCell('a"b'),`"a""b"`);assert.equal(bundle.items[0].text,'Relações de proporção e números.');});
 test('real PostgreSQL contracts and filters',{skip:!allowed},async()=>{

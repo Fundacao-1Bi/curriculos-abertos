@@ -1,6 +1,11 @@
 import Link from 'next/link';
 import { analyses, coverage, searchLearnings } from '@/domain/service';
+import { stateVersions } from '@/domain/state-versions';
 import { ExportButton, PrintButton, ShareButton } from '@/components/actions';
+import { UFS, type UF } from '@/shared/contracts';
+import { CountChart, type CountSeries } from './count-chart';
+import { CorrespondenceMatrix } from './correspondence-matrix';
+import styles from './charts.module.css';
 import {
   DataTable, Distribution, Filters, LearningCard, Pagination, Publication,
   format, label, queryFrom, url, type SearchParams,
@@ -9,33 +14,44 @@ import {
 export const dynamic = 'force-dynamic';
 export const metadata = { title: 'Dados do catálogo' };
 
-const correspondenceLabels: Record<string, string> = {
-  correspondencia_documentada: 'Vínculo documentado',
-  correspondencia_interpretativa: 'Vínculo por interpretação',
-  candidata_pendente: 'Vínculo sugerido',
-  nenhuma_correspondencia_localizada: 'Sem vínculo localizado nos documentos conferidos',
-  dados_insuficientes: 'Documentação insuficiente',
-};
+function ranked(rows: CountSeries['rows']) {
+  return rows.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'pt-BR'));
+}
 
 export default async function Analyses({ searchParams }: { searchParams: SearchParams }) {
-  const query = await queryFrom(searchParams);
+  const { matriz, ...query } = await queryFrom(searchParams);
   const result = await analyses({ ...query, limit: query.limit ?? 5 });
   const fixed = { ...query, publication: result.publication };
   const scope = { uf: query.uf, stage: query.stage, component: query.component, publication: result.publication };
-  const [coverageResult, sample] = await Promise.all([
+  const showLinks = matriz === 'vinculos';
+  const matrixQuery = { ...fixed, matriz: showLinks ? 'vinculos' : undefined };
+  const [coverageResult, sample, versions] = await Promise.all([
     coverage(scope),
     query.q ? searchLearnings({ ...fixed, page: 1, limit: 3 }) : null,
+    showLinks || !result.data.matrix.rows.length ? undefined
+      : stateVersions(result.publication, result.data.matrix.rows.map(row => row.national_item.id)),
   ]);
   const data = result.data;
   const matrix = data.matrix;
   const columns = ['uf', 'stage', 'component', 'item_count'];
   const coverageFields = ['items_without_primary_source', 'items_without_pdf_page', 'items_without_component', 'items_without_year'];
   columns.push(...coverageFields.filter(key => coverageResult.data.some(entry => key in entry)));
-  const searchHref = url('/buscar', fixed, { page: 1 });
-  const distributions = [
-    ['Etapa de ensino', data.by_stage], ['Componente ou campo de experiência', data.by_component],
-    ['Ano ou bloco de anos', data.by_year], ['Estado ou Distrito Federal', data.by_uf],
-  ] as const;
+  const searchHref = url('/buscar', fixed, { page: 1, exibir: 'registros' });
+  const byUf = ranked(data.by_uf.filter(entry => entry.value !== 'BR').map(entry => ({
+    label: `${UFS[entry.value as UF]} (${entry.value})`, count: entry.count,
+  })));
+  const nationalCount = data.by_uf.find(entry => entry.value === 'BR')?.count ?? 0;
+  const curricularSeries = [
+    { name: 'Etapa de ensino', rows: data.by_stage.map(entry => ({
+      label: entry.value ? label(entry.value) : 'Sem informação', count: entry.count,
+    })), note: 'Cada registro conta uma vez em cada etapa em que aparece.' },
+    { name: 'Componente ou campo', rows: ranked(data.by_component.map(entry => ({
+      label: entry.value ?? 'Sem informação', count: entry.count,
+    }))), note: 'Cada registro conta uma vez em cada componente ou campo de experiência em que aparece.' },
+    { name: 'Ano ou bloco de anos', rows: ranked(data.by_year.map(entry => ({
+      label: entry.value ?? 'Sem informação', count: entry.count,
+    }))), note: 'Cada registro conta uma vez por ano ou bloco de anos indicado. Os blocos seguem a organização do documento.' },
+  ] satisfies [CountSeries, ...CountSeries[]];
   const linkDistributions = [
     ['Tipo de vínculo', data.by_relation_type], ['Origem', data.by_origin], ['Revisão pedagógica', data.by_review],
   ] as const;
@@ -51,11 +67,14 @@ export default async function Analyses({ searchParams }: { searchParams: SearchP
         <h2 id="distribuicao">{format(data.unique_items)} {data.unique_items === 1 ? 'registro encontrado' : 'registros encontrados'}</h2>
         <Link href={searchHref}>Consultar os registros</Link>
       </div>
-      <p>Um registro pode aparecer em mais de um ano, componente ou etapa.</p>
-      {distributions.map(([title, entries]) => <details key={title} open={title === 'Etapa de ensino'}>
-        <summary>{title}</summary>
-        <Distribution data={entries.map(entry => ({ label: entry.value ?? 'Sem informação', count: entry.count }))} title={title} />
-      </details>)}
+      {data.unique_items > 0 ? <div className={styles.charts}>
+        <CountChart title="Distribuição curricular" series={curricularSeries} />
+        <CountChart title="Registros por UF" series={[{
+          name: 'Unidade federativa', rows: byUf,
+          note: 'Somente UFs com registros na seleção. A cobertura documental varia por UF.'
+            + (nationalCount ? ` A seleção inclui ainda ${format(nationalCount)} ${nationalCount === 1 ? 'registro nacional' : 'registros nacionais'} da BNCC.` : ''),
+        }]} />
+      </div> : <p className="muted">Tente retirar um filtro para visualizar a distribuição dos registros.</p>}
       {sample && sample.data.length > 0 && <details>
         <summary>Textos que correspondem à busca</summary>
         <div className="learning-list">{sample.data.map(item =>
@@ -72,24 +91,15 @@ export default async function Analyses({ searchParams }: { searchParams: SearchP
       {matrix.scope.mode === 'local_reference_projection' &&
         <p className="muted">A lista reúne aprendizagens da BNCC que têm vínculo com os registros locais selecionados.</p>}
       {matrix.rows.length > 0 ? <>
-        {matrix.rows.map(({ national_item: item, ufs }) => {
-          const statesByStatus = new Map<string, string[]>();
-          for (const state of ufs) {
-            const group = statesByStatus.get(state.status) ?? [];
-            group.push(state.uf);
-            statesByStatus.set(state.status, group);
-          }
-          return <article className="detail-block" key={item.id}>
-            <h3><Link href={url('/panorama/' + encodeURIComponent(item.id), fixed)}>{item.code || item.text}</Link></h3>
-            {item.code && <p className="official-text">{item.text}</p>}
-            <dl className="metadata-grid">{Array.from(statesByStatus, ([status, states]) =>
-              <div key={status}><dt>{correspondenceLabels[status] ?? label(status)}</dt>
-                <dd>{states.length === 27 ? 'Todas as 27 unidades federativas' : states.join(', ')}</dd>
-              </div>
-            )}</dl>
-          </article>;
-        })}
-        <Pagination total={matrix.total} page={matrix.page} limit={matrix.limit} path="/analises" query={fixed} />
+        <nav className={styles.matrixModes} aria-label="Comparação apresentada na matriz">
+          <Link href={url('/analises', fixed) + '#bncc'} aria-current={!showLinks ? 'page' : undefined}>Base e adaptações</Link>
+          <Link href={url('/analises', fixed, {matriz:'vinculos'}) + '#bncc'} aria-current={showLinks ? 'page' : undefined}>Evidência dos vínculos</Link>
+        </nav>
+        <p className="muted">{showLinks
+          ? 'Cada célula mostra a evidência do vínculo para os registros que atendem aos filtros.'
+          : 'Os filtros selecionam as aprendizagens das linhas. Para cada uma, as 27 colunas mostram a base e as adaptações encontradas em toda a edição.'}</p>
+        <CorrespondenceMatrix rows={matrix.rows} query={fixed} versions={versions} />
+        <Pagination total={matrix.total} page={matrix.page} limit={matrix.limit} path="/analises" query={matrixQuery} />
       </> : <p>Nenhuma aprendizagem da BNCC foi encontrada para estes filtros. <Link href={searchHref}>Consultar os registros do catálogo</Link></p>}
       <details>
         <summary>Tipos e origens dos vínculos</summary>

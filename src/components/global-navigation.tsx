@@ -11,6 +11,7 @@ function publicationHref(path: string, publication: string | null) {
 const navigation = [
   ['/buscar', 'Buscar'],
   ['/comparar', 'Comparar'],
+  ['/analises', 'Gráficos'],
   ['/fontes', 'Fontes'],
   ['/desenvolvedores', 'Dados e API'],
 ];
