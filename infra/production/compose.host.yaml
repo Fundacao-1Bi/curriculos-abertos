@@ -5,6 +5,10 @@ services:
     volumes:
       - "${DEPLOY_DATA:?}:/app/data:ro"
   worker:
+    healthcheck:
+      # The Node/TSX probe can take longer while Lightsail replenishes CPU burst.
+      timeout: 20s
+      interval: 30s
     volumes:
       - "${DEPLOY_DATA:?}:/app/data"
       - "/opt/curriculos/shared/raw:/app/data/raw"
