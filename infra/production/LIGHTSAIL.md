@@ -33,7 +33,8 @@ continuam disponíveis no painel.
 Implante `lightsail-contribution-slack.yaml` com o papel híbrido do Lightsail
 e o ARN da função de Slack de produção. No host ativo, aplique
 `contribution-slack.sql` com `psql -v ON_ERROR_STOP=1` no banco do Compose
-`curriculos-production`, sob o lock de operações. Instale
+`curriculos-production`. O SQL usa o mesmo lock das migrações da aplicação.
+Instale
 `contribution-slack.py` em `/usr/local/sbin/curriculos-contribution-slack`
 e as duas unidades `curriculos-contribution-slack` em `/etc/systemd/system/`.
 Defina `AWS_DEFAULT_REGION`, `CONTRIBUTION_SLACK_RELAY` (ARN da função) e

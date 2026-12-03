@@ -1,5 +1,7 @@
 BEGIN;
 SET LOCAL lock_timeout = '5s';
+-- Use the same advisory lock as scripts/migrate.ts.
+SELECT pg_advisory_xact_lock(918273645);
 
 CREATE TABLE IF NOT EXISTS contribution_slack_notifications (
     contribution_id uuid PRIMARY KEY REFERENCES contributions(id) ON DELETE CASCADE,
