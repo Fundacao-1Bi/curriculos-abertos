@@ -17,6 +17,14 @@ export {LEARNING_KINDS} from './item-kinds';
 export const LIMITS={page:100,batch:100,comparison_ufs:3,export:1_000_000};
 const methodology='Contagens descrevem registros do recorte publicado. Ausência de vínculo não comprova ausência pedagógica. Código comum ou referência nacional comum não demonstram equivalência integral. Verificação automatizada não é revisão pedagógica humana.';
 function originValues(origin:unknown):string[] {const value=String(origin);for(const group of [['declaracao_fonte','source_declaration','declared_by_source'],['regra_fonte','regra_explicada_fonte','source_rule'],['interpretacao_editorial','editorial_interpretation'],['sugestao_automatica','automatic_suggestion']])if(group.includes(value))return group;return[value];}
+/** Apply relation filters to the particular link being inspected, including historical origin aliases. */
+export function relationFilterConditions(q:Query,alias:string,bind:(value:unknown)=>string):string[] {
+ const conditions:string[]=[];
+ for(const key of ['relation_type','origin','technical_validation_status','pedagogical_review_status','publication_status'] as const){
+  if(q[key])conditions.push(key==='origin'?`${alias}.origin=ANY(${bind(originValues(q[key]))}::text[])`:`${alias}.${key}=${bind(q[key])}`);
+ }
+ return conditions;
+}
 function relationMatches(relation:Relation,q:Query):boolean {return(!q.relation_type||relation.relation_type===q.relation_type)&&(!q.origin||originValues(q.origin).includes(relation.origin))&&(!q.technical_validation_status||relation.technical_validation_status===q.technical_validation_status)&&(!q.pedagogical_review_status||relation.pedagogical_review_status===q.pedagogical_review_status)&&(q.publication_status?relation.publication_status===q.publication_status:relation.publication_status!=='rejected');}
 
 export function boundedQuery(q:Query={}):Query & {page:number;limit:number} {
@@ -84,7 +92,8 @@ export function itemFilter(q:Query,publication:string,alias='i'):Filter {
   ];
   rank=`CASE WHEN curriculum_search_code(${alias}.code)=${code} THEN 100 WHEN curriculum_search_aliases(${alias}.payload->'code_aliases') @> ${aliasNeedle}::jsonb THEN 90 WHEN curriculum_search_code(${alias}.code) LIKE (${code} || '%') THEN 80 WHEN ${alias}.normalized_text LIKE ${like} ESCAPE '\\' THEN 20 WHEN ${alias}.normalized_text ~ '[[:alpha:]]-[[:space:]]+[[:alpha:]]' AND public.curriculum_join_pdf_hyphens(${alias}.normalized_text) LIKE ${like} ESCAPE '\\' THEN 18 ELSE 1 END`;
  }
- if(q.relation_type||q.origin||q.pedagogical_review_status||q.technical_validation_status||q.publication_status){const r=[`rm.publication_id=${alias}.publication_id`,`rm.item_id=${alias}.id`];for(const k of ['relation_type','origin','technical_validation_status','pedagogical_review_status','publication_status'] as const)if(q[k])r.push(k==='origin'?`rr.origin=ANY(${bind(originValues(q[k]))}::text[])`:`rr.${k}=${bind(q[k])}`);conditions.push(`EXISTS(SELECT 1 FROM relation_members rm JOIN relations rr ON rr.publication_id=rm.publication_id AND rr.id=rm.relation_id WHERE ${r.join(' AND ')})`);}
+ const relationConditions=relationFilterConditions(q,'rr',bind);
+ if(relationConditions.length)conditions.push(`EXISTS(SELECT 1 FROM relation_members rm JOIN relations rr ON rr.publication_id=rm.publication_id AND rr.id=rm.relation_id WHERE rm.publication_id=${alias}.publication_id AND rm.item_id=${alias}.id AND ${relationConditions.join(' AND ')})`);
  // Keep the seven indexed searches separate. A combined BitmapOr causes
  // false-positive trigram candidates to recheck aliases/PDF forms in wide
  // payloads. UNION deduplicates only IDs; the original relevance/order and
@@ -182,16 +191,24 @@ export async function listPublications(q:Query={}) {const found=await pool.query
 export async function coverage(q:Query={}) {const publication=await resolvePublication(q.publication),ctx=await coverageContext(publication),allRows=publicCoverageRows(ctx.rows,ctx.sources,ctx.contentIdentity);const rows=allRows.filter(row=>(!q.uf||row.uf===q.uf)&&(!q.stage||row.stage===q.stage)&&(!q.component||row.component===q.component));return result(publication,rows,{total:rows.length,methodology:'Cada linha é comparada com o inventário de fontes da mesma publicação. Prontidão pública exige uma revalidação vinculada à identidade do conteúdo, fontes exatas e reconciliação; flags antigas não bastam.'});}
 export async function listRelations(input:Query={}) {
  const q=boundedQuery(input),publication=await resolvePublication(q.publication);const conditions=['r.publication_id=$1'],values:unknown[]=[publication];const bind=(v:unknown)=>{values.push(v);return'$'+values.length;};
- for(const key of ['relation_type','origin','technical_validation_status','pedagogical_review_status','publication_status'] as const)if(q[key])conditions.push(key==='origin'?`r.origin=ANY(${bind(originValues(q[key]))}::text[])`:`r.${key}=${bind(q[key])}`);
+ conditions.push(...relationFilterConditions(q,'r',bind));
  const itemId=q.item_id??q.national_id;if(itemId)conditions.push(`EXISTS(SELECT 1 FROM relation_members m WHERE m.publication_id=r.publication_id AND m.relation_id=r.id AND m.item_id=${bind(itemId)})`);
  if(['uf','stage','component','area','curriculum','edition','source_id','parent_id','year','age_group','age_months','period','kind','q'].some(key=>q[key]!==undefined)){const f=itemFilter({...q,national_id:undefined,relation_type:undefined,origin:undefined,technical_validation_status:undefined,pedagogical_review_status:undefined,publication_status:undefined},publication,'i');const offset=values.length;const sql=f.where.replace(/\$(\d+)/g,(_,n)=>'$'+(Number(n)+offset));values.push(...f.values);conditions.push(`EXISTS(SELECT 1 FROM relation_members m JOIN items i ON i.publication_id=m.publication_id AND i.id=m.item_id WHERE m.publication_id=r.publication_id AND m.relation_id=r.id AND ${sql})`);}
  const where=conditions.join(' AND ');const count=await pool.query(`SELECT count(*)::int total FROM relations r WHERE ${where}`,values);const total=count.rows[0].total;
  const rows=await pool.query(`SELECT r.payload FROM relations r WHERE ${where} ORDER BY r.id LIMIT $${values.length+1} OFFSET $${values.length+2}`,[...values,q.limit,(q.page-1)*q.limit]);return result(publication,rows.rows.map(r=>r.payload as Relation),{total,page:q.page,limit:q.limit,next:nextPage(q,publication,total)?.replace('/aprendizagens?','/correspondencias?')??null,pagination_limit:paginationLimit(q.page,q.limit,total),methodology});
 }
+/** The strongest recorded basis for a link, considering only eligible relations. */
+export function linkedStateStatus(origins: string[]) {
+ if (origins.some(origin => ['declaracao_fonte','source_declaration','declared_by_source','regra_fonte','regra_explicada_fonte','source_rule'].includes(origin)))
+  return 'correspondencia_documentada' as const;
+ if (origins.some(origin => ['interpretacao_editorial','editorial_interpretation'].includes(origin)))
+  return 'correspondencia_interpretativa' as const;
+ return 'candidata_pendente' as const;
+}
+
 function relationState(relations:Relation[],processedComplete:boolean) {
- if(relations.some(r=>['declaracao_fonte','source_declaration','declared_by_source','regra_fonte','regra_explicada_fonte','source_rule'].includes(r.origin)&&r.publication_status!=='rejected'))return'correspondencia_documentada';
- if(relations.some(r=>['interpretacao_editorial','editorial_interpretation'].includes(r.origin)&&r.publication_status!=='rejected'))return'correspondencia_interpretativa';
- if(relations.some(r=>r.publication_status!=='rejected'))return'candidata_pendente';return processedComplete?'nenhuma_correspondencia_localizada':'dados_insuficientes';
+ const origins = relations.filter(relation => relation.publication_status !== 'rejected').map(relation => relation.origin);
+ return origins.length ? linkedStateStatus(origins) : processedComplete ? 'nenhuma_correspondencia_localizada' : 'dados_insuficientes';
 }
 export async function panorama(id:string,input:Query={},options:{unpaginated?:boolean}={}) {
  const q=boundedQuery(input),national=await getLearning(id,q),publication=national.publication;
@@ -241,7 +258,7 @@ async function matrixContext(q:Query,publication:string) {
  if(!local)return{local:false,selectedUfs,common,identified,cohortQuery:null,projection:null};
  const cohortQuery:Query={...q,publication,uf:(requestedLocalUfs.length?requestedLocalUfs:Object.keys(UFS)).join(',')};
  const f=itemFilter(cohortQuery,publication,'ci'),values:unknown[]=[...f.values];const bind=(value:unknown)=>{values.push(value);return'$'+values.length;};const kinds=bind([...LEARNING_KINDS]);
- const relationConditions:string[]=[];for(const key of ['relation_type','origin','technical_validation_status','pedagogical_review_status','publication_status'] as const)if(q[key])relationConditions.push(key==='origin'?`r.origin=ANY(${bind(originValues(q[key]))}::text[])`:`r.${key}=${bind(q[key])}`);
+ const relationConditions=relationFilterConditions(q,'r',bind);
  if(!q.publication_status)relationConditions.push("r.publication_status<>'rejected'");
  const query=`WITH cohort AS MATERIALIZED (SELECT ci.id,ci.uf,ci.kind FROM items ci WHERE ${f.where}), mapped AS MATERIALIZED (SELECT DISTINCT c.id AS local_id,n.id AS national_id FROM cohort c JOIN relation_members lm ON lm.publication_id=$1 AND lm.item_id=c.id JOIN relations r ON r.publication_id=lm.publication_id AND r.id=lm.relation_id JOIN relation_members nm ON nm.publication_id=r.publication_id AND nm.relation_id=r.id JOIN items n ON n.publication_id=nm.publication_id AND n.id=nm.item_id WHERE n.uf='BR' AND n.kind=ANY(${kinds}::text[]) AND ${relationConditions.join(' AND ')||'true'}) SELECT (SELECT count(*)::int FROM cohort) AS local_items_consulted,(SELECT count(*)::int FROM cohort WHERE kind=ANY(${kinds}::text[])) AS local_learning_items,(SELECT count(DISTINCT local_id)::int FROM mapped) AS local_items_with_identified_link,(SELECT coalesce(array_agg(DISTINCT national_id ORDER BY national_id),'{}'::text[]) FROM mapped) AS national_ids,(SELECT coalesce(array_agg(DISTINCT uf ORDER BY uf),'{}'::text[]) FROM cohort) AS ufs_with_items`;
  const projection=(await pool.query(query,values)).rows[0] as {local_items_consulted:number;local_learning_items:number;local_items_with_identified_link:number;national_ids:string[];ufs_with_items:string[]};

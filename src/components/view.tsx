@@ -46,6 +46,7 @@ export function Filters({ query, action = '/buscar', compact = false, kinds = []
  query: Query; action?: string; compact?: boolean; kinds?: string[];
 }) {
  const hidden = ['parent_id', 'source_id', 'national_id', 'period', 'technical_validation_status', 'publication_status'];
+ if (action === '/buscar' && query.exibir === 'registros') hidden.push('exibir');
  if (compact) hidden.push(...additionalFilters);
  const includeUnknown = query.include_unknown_positions === true || query.include_unknown_positions === 'true';
  const ageControls = <label className="checkbox-label">
@@ -100,7 +101,7 @@ export function learningTextOrigin(item:Learning):string|undefined {
  if(item.origem_texto===null)return 'Origem da redação indeterminada';
 }
 
-export function LearningCard({item,publication,query={}}:{item:Learning|Row;publication:string;query?:Query}) {
+export function LearningCard({item,publication,query={},children}:{item:Learning|Row;publication:string;query?:Query;children?:React.ReactNode}) {
  const v=item as Learning;
  const origin=learningTextOrigin(v);
  const pages = Array.isArray(v.paginas_pdf) ? v.paginas_pdf : undefined;
@@ -125,6 +126,7 @@ export function LearningCard({item,publication,query={}}:{item:Learning|Row;publ
    {v.publication_status === 'extracted_candidate' && <span>Texto a conferir no documento</span>}
    {pages && <span>{pages.length ? 'PDF, p. ' + pages.join(', ') : 'Página do PDF não identificada'}</span>}
   </div>
+  {children}
  </article>;
 }
 export function Pagination({total,page=1,limit=25,path,query,pageKey='page'}:{total:number;page?:number;limit?:number;path:string;query:Query;pageKey?:string}) { const pages=Math.max(1,Math.ceil(total/limit));const boundary=paginationLimit(page,limit,total);return <nav className="pagination" aria-label="Páginas de resultados"><span>Página {format(page)} de {format(pages)}</span><div>{page>1?<Link rel="prev" href={url(path,query,{[pageKey]:page-1})}>← Anterior</Link>:null}{page<pages&&!boundary?<Link rel="next" href={url(path,query,{[pageKey]:page+1})}>Próxima →</Link>:null}</div>{boundary?<p role="status">{boundary.message}</p>:null}</nav>; }

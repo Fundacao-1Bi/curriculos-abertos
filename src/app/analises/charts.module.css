@@ -1,0 +1,150 @@
+.charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(1rem, 2.6vw, 2rem);
+  margin-block: 1.4rem;
+}
+
+.panel {
+  margin: 0;
+  padding: clamp(1rem, 2.3vw, 1.65rem);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--ink);
+  background: var(--white);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .6rem 1rem;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2.4rem;
+}
+
+.header h3 {
+  font: 400 clamp(1.35rem, 1.8vw, 1.65rem)/1.25 var(--serif);
+  letter-spacing: -.03em;
+}
+
+.control { max-width: 100%; }
+.control select {
+  min-height: 2.4rem;
+  padding: .3rem .6rem;
+  width: auto;
+  max-width: 100%;
+  font: 700 .84rem/1.45 var(--sans);
+}
+
+.bars { list-style: none; padding: 0; margin: 1.25rem 0 0; }
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: .3rem .6rem;
+  margin-block: .85rem;
+  font-size: .92rem;
+  line-height: 1.35;
+}
+
+.label { overflow-wrap: anywhere; }
+.value { font-variant-numeric: tabular-nums; }
+.track {
+  grid-column: 1 / -1;
+  display: block;
+  height: .65rem;
+  background: var(--pale);
+}
+.track > span { display: block; height: 100%; background: var(--ink); }
+.caption, .empty { color: var(--muted); font-size: .84rem; }
+.empty { margin: 1.25rem 0; }
+.caption { border-top: 1px solid var(--line); padding-top: .75rem; margin-top: 1.2rem; }
+.panel .more { border: 0; padding: 0; margin: 1rem 0 0; }
+.more summary { cursor: pointer; font-size: .84rem; font-weight: bold; }
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .55rem 1.3rem;
+  list-style: none;
+  margin: 1rem 0;
+  padding: 0;
+  font-size: .81rem;
+}
+.legend li { display: flex; align-items: center; gap: .4rem; }
+.legend li > span {
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.4rem;
+  height: 1.4rem;
+  font-weight: bold;
+}
+.matrixModes {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 0;
+  margin-block: .75rem;
+  border: 1px solid var(--ink);
+  border-radius: 3px;
+}
+.matrixModes a { padding: .42rem .7rem; font-weight: 700; font-size: .85rem; text-decoration: none; }
+.matrixModes a[aria-current] { background: var(--ink); color: var(--white); }
+.matrixModes a:focus-visible { outline-offset: -3px; }
+.variantList { font-size: .86rem; padding-inline-start: 1.3rem; }
+.legend li > .both { width: auto; min-width: 1.9rem; padding-inline: .15rem; }
+.adapted { background: #f2d29d; color: #573000; }
+.both { background: #58465e; color: white; }
+.documented { background: var(--ink); color: #fff; }
+.interpreted { background: #c4dfd0; color: #164a3a; }
+.suggested { background: #f4d5a8; color: #623d0c; }
+.noMatch { background: #d5d4c8; color: #343a33; }
+.insufficient { background: #eeeee8; color: #50554f; }
+.matrixScroll { position: relative; overflow-x: auto; max-width: 100%; margin: 1rem 0; }
+.matrix {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 2px;
+  font-size: .82rem;
+  line-height: 1.25;
+}
+.matrix td, .matrix th { text-align: center; border: 0; padding: .55rem .25rem; }
+.matrix th[scope='col']:not(:first-child), .matrix td { min-width: 1.95rem; }
+.matrix td { font-weight: bold; }
+.matrix .cellLink {
+  display: block;
+  padding: .55rem .25rem;
+  margin: -.55rem -.25rem;
+  color: inherit;
+  text-underline-offset: .2em;
+}
+.matrix .cellLink:focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }
+.matrix abbr { text-decoration: none; }
+.matrix th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  text-align: left;
+  min-width: 7.5rem;
+  padding: .4rem .5rem;
+  background: var(--paper);
+  border-right: 1px solid var(--line);
+}
+.reference { display: block; max-width: 13rem; overflow-wrap: anywhere; }
+
+@media (max-width: 760px) {
+  .charts { grid-template-columns: minmax(0, 1fr); }
+  .reference { max-width: 7.5rem; }
+}
+
+@media print {
+  .panel { break-inside: avoid; }
+  .track { print-color-adjust: exact; }
+  .matrixScroll { overflow: visible; }
+  .matrix { font-size: 7pt; border-spacing: 1px; }
+  .matrix th, .matrix td { padding: .1rem; }
+  .matrix th[scope='col']:not(:first-child), .matrix td { min-width: 0; }
+  .matrix th:first-child { min-width: 0; position: static; padding: .1rem; }
+  .matrix td, .legend li > span { print-color-adjust: exact; }
+}

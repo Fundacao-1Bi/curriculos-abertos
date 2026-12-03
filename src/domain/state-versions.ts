@@ -1,0 +1,122 @@
+import { pool } from '../db/client';
+import type { UF } from '../shared/contracts';
+import { LEARNING_KINDS } from './item-kinds';
+import { linkedStateStatus } from './service';
+
+export interface StateVersion {
+  id: string;
+  code: string | null;
+  /** Null when the association comes only from the structure of the printed code. */
+  status: ReturnType<typeof linkedStateStatus> | null;
+}
+
+export interface LinkedState {
+  uf: UF;
+  base: StateVersion[];
+  variants: StateVersion[];
+  related: StateVersion[];
+}
+
+type VersionKind = 'base' | 'variants' | 'related';
+interface Link {
+  type: string;
+  origin: string;
+  rejected: boolean;
+}
+
+const adaptationTypes = new Set(['desdobramento', 'ampliacao', 'contextualizacao', 'decomposition', 'expansion', 'contextualization']);
+const nationalPattern = /^(?:EI|EF|EM)[0-9]{2}[A-Z]{2,3}[0-9]{2,3}$/;
+
+function normalizedCode(code: string) {
+  return code.toUpperCase().replace(/\s+/gu, '').replace(/[‐‑–—]/g, '-');
+}
+
+/** Match an entire local identifier. A topic, a compound list, or the beginning of a longer national code is insufficient. */
+export function codeVersion(national: string | null, local: string | null, uf: UF): 'base' | 'variants' | null {
+  if (!national || !local) return null;
+  const reference = normalizedCode(national);
+  const code = normalizedCode(local);
+  if (code === reference) return 'base';
+  if (!nationalPattern.test(reference)) return null;
+
+  const prefixed = code.startsWith(uf);
+  const bare = prefixed ? code.slice(2).replace(/^[-.]/, '') : code;
+  if (!bare.startsWith(reference)) return null;
+  const suffix = bare.slice(reference.length);
+  if (!suffix) return prefixed ? 'variants' : null;
+  if (/^[0-9]/.test(suffix)) return null;
+
+  // Examples in the catalogue: -A (GO), B (MG), RS-1, .1PI, .RJ, APE,
+  // .s.01 after the MS prefix, and discipline-qualified EM codes ending in the UF.
+  const stateSuffix = new RegExp(
+    '^(?:[-./\\\\]?(?:[A-Z]{1,4}[0-9]{0,2}|[0-9]{1,2})?[./-]?' + uf + '(?:[.-]?[0-9]{1,2}){0,2}\\*?|' +
+    '[.-][0-9]{1,2}[.]?[A-Z]{1,3}[.]?' + uf + ')$',
+  );
+  if (stateSuffix.test(suffix)) return 'variants';
+  if (/^-?[A-Z](?:P[0-9]{1,2})?\*?$/.test(suffix) || /^P[0-9]{1,2}$/.test(suffix)) return 'variants';
+  if (/^[-.][0-9]{1,2}$/.test(suffix)) return 'variants';
+  if (uf === 'MS' && prefixed && /^\.?[SNAC]\.?[0-9]{1,3}$/.test(suffix)) return 'variants';
+  if (uf === 'RO' && prefixed && /^\.D\.?[0-9]{1,3}$/.test(suffix)) return 'variants';
+  if (uf === 'GO' && /^-?[A-Z](?:\/[A-Z]){1,4}$/.test(suffix)) return 'variants';
+  if (uf === 'MG' && /^(?:[AB]X|X[AB]|MG[A-Z]?P[0-9]{1,2})$/.test(suffix)) return 'variants';
+  if (uf === 'PE' && /^(?:[A-Z]{1,3}[0-9]{1,2})?PE[0-9]{0,2}(?:-?[A-Z]|\([A-Z]\))$/.test(suffix)) return 'variants';
+  return suffix === '-ADAPTADA' ? 'variants' : null;
+}
+
+export function versionEvidence(national: string | null, local: string | null, uf: UF, links: Link[]):
+  {kind: VersionKind; status: StateVersion['status']} | null {
+  const eligible = links.filter(link => !link.rejected);
+  // A rejected association cannot be revived by a code-only match.
+  if (links.length && !eligible.length) return null;
+  const adaptations = eligible.filter(link => adaptationTypes.has(link.type));
+  if (adaptations.length) return {kind: 'variants', status: linkedStateStatus(adaptations.map(link => link.origin))};
+  const codeKind = codeVersion(national, local, uf);
+  if (!codeKind && !eligible.length) return null;
+  return {
+    kind: codeKind ?? 'related',
+    status: eligible.length ? linkedStateStatus(eligible.map(link => link.origin)) : null,
+  };
+}
+
+/** Read-only edition-wide inventory for a page of actual national IDs. Only the code and identity of each occurrence travel to the UI. */
+export async function stateVersions(publication: string, nationalIds: string[]): Promise<Map<string, LinkedState[]>> {
+  const versions = new Map<string, Map<UF, LinkedState>>();
+  for (const id of nationalIds) versions.set(id, new Map());
+  if (!versions.size) return new Map();
+  type Row = {national_id: string; national_code: string | null; local_id: string; uf: UF; code: string | null; links: Link[]};
+  const {rows} = await pool.query<Row>(`
+    WITH national AS MATERIALIZED (
+      SELECT id, code FROM items WHERE publication_id = $1 AND id = ANY($2::text[]) AND uf = 'BR'
+    ), candidates AS (
+      SELECT n.id AS national_id, n.code AS national_code, l.id AS local_id, l.uf, l.code,
+        jsonb_build_object('type', r.relation_type, 'origin', r.origin, 'rejected', r.publication_status = 'rejected') AS link
+      FROM national n
+      JOIN relation_members nm ON nm.publication_id = $1 AND nm.item_id = n.id
+      JOIN relations r ON r.publication_id = $1 AND r.id = nm.relation_id
+      JOIN relation_members lm ON lm.publication_id = $1 AND lm.relation_id = nm.relation_id AND lm.role <> nm.role
+      JOIN items l ON l.publication_id = $1 AND l.id = lm.item_id
+      WHERE l.uf <> 'BR' AND l.kind = ANY($3::text[])
+      UNION ALL
+      SELECT n.id, n.code, l.id, l.uf, l.code, NULL::jsonb
+      FROM national n
+      JOIN items l ON l.publication_id = $1 AND l.uf <> 'BR' AND l.kind = ANY($3::text[])
+        AND curriculum_search_code(l.code) LIKE '%' || curriculum_search_code(n.code) || '%'
+      WHERE n.code ~* '^(EI|EF|EM)[0-9]{2}[A-Z]{2,3}[0-9]{2,3}$'
+        AND NOT EXISTS (SELECT 1 FROM items other WHERE other.publication_id = $1 AND other.uf = 'BR'
+                        AND other.code = n.code AND other.id <> n.id)
+    )
+    SELECT national_id, national_code, local_id, uf, code,
+      coalesce(jsonb_agg(DISTINCT link) FILTER (WHERE link IS NOT NULL), '[]'::jsonb) AS links
+    FROM candidates GROUP BY national_id, national_code, local_id, uf, code
+    ORDER BY national_id, uf, code NULLS LAST, local_id`, [publication, [...versions.keys()], LEARNING_KINDS]);
+
+  for (const row of rows) {
+    const evidence = versionEvidence(row.national_code, row.code, row.uf, row.links);
+    if (!evidence) continue;
+    const states = versions.get(row.national_id)!;
+    const state = states.get(row.uf) ?? {uf: row.uf, base: [], variants: [], related: []};
+    state[evidence.kind].push({id: row.local_id, code: row.code, status: evidence.status});
+    states.set(row.uf, state);
+  }
+  return new Map(Array.from(versions, ([id, states]) => [id, [...states.values()]]));
+}
