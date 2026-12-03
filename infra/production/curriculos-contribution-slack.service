@@ -1,0 +1,16 @@
+[Unit]
+Description=Envia novas sugestões do Currículos Abertos ao Slack
+Wants=network-online.target
+After=network-online.target docker.service
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/curriculos-contribution-slack.env
+Environment=AWS_MAX_ATTEMPTS=1
+ExecStart=/usr/bin/python3 /usr/local/sbin/curriculos-contribution-slack
+TimeoutStartSec=120
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only

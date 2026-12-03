@@ -1,0 +1,21 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Allows the Curriculos Abertos Lightsail node to invoke the production Slack relay.
+
+Parameters:
+  LightsailRoleName:
+    Type: String
+  SlackRelayArn:
+    Type: String
+
+Resources:
+  ContributionSlackRelay:
+    Type: AWS::IAM::Policy
+    Properties:
+      PolicyName: CurriculosContributionSlackRelay
+      Roles: [!Ref LightsailRoleName]
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: 'lambda:InvokeFunction'
+            Resource: !Ref SlackRelayArn
