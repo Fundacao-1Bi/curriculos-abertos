@@ -31,7 +31,14 @@ export function GlobalHeaderContent({ name, publication, pathname }: {
 export function GlobalFooterContent({ name, publication }: { name: string; publication: string | null }) {
   const href = (path: string) => publicationHref(path, publication);
   return <footer className="site-footer">
-    <Link href={href('/')} className="footer-name">{name}</Link>
+    <div className="footer-identity">
+      <Link href={href('/')} className="footer-name">{name}</Link>
+      <a className="footer-maintainer" href="https://www.fundacao1bi.com.br/">
+        <span>Mantenedora</span>
+        {/* eslint-disable-next-line @next/next/no-img-element -- Local logo already optimized for its display size. */}
+        <img src="/fundacao-1bi.png" width={84} height={55} alt="Fundação 1Bi" />
+      </a>
+    </div>
     <nav aria-label="Navegação complementar">
       <Link href={href('/analises')}>Dados do catálogo</Link>
       <Link href={href('/publicacoes')}>Edições do catálogo</Link>

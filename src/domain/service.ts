@@ -231,21 +231,91 @@ export async function compare(input:Query&{ufs:string[]},options:{unpaginated?:b
  const shared=[...targets].filter(([,ufs])=>ufs.size>1).map(([item_id,ufs])=>({item_id,ufs:[...ufs],relationship:'referencia_compartilhada',equivalence_established:false}));
  const comparable=columns.every(c=>c.total>0);return result(publication,{ufs:input.ufs,columns,shared_references:shared,relations:rels,comparable,reason:comparable?null:'Uma ou mais UFs não têm itens processados no recorte. Ajuste filtros ou consulte pendências; isto não prova ausência pedagógica.',methodology,filters:{...q,publication},textual_differences:'Compare as redações integrais por coluna. Diferença de texto não é juízo pedagógico.'},{total:columns.reduce((n,c)=>n+c.total,0),page:q.page,limit:q.limit});
 }
-async function countsBy(sql:string,values:unknown[]){return(await pool.query(sql,values)).rows;}
+type CountRow<Value extends string | null> = {value:Value;count:number};
+
+/** Count every item once per position label, including explicitly missing labels. */
+export async function analysisItemCounts(q:Query,publication:string) {
+ const f=itemFilter(q,publication);
+ type Dimension='total'|'uf'|'kind'|'stage'|'component'|'year'|'age';
+ const {rows}=await pool.query<CountRow<string|null>&{dimension:Dimension;occurrences:number|null}>(`
+  WITH filtered AS MATERIALIZED (
+   SELECT i.uf,i.kind,i.positions FROM items i WHERE ${f.where}
+  ), item_counts AS (
+   SELECT CASE WHEN grouping(uf)=0 THEN 'uf' WHEN grouping(kind)=0 THEN 'kind' ELSE 'total' END AS dimension,
+     coalesce(uf,kind) AS value,count(*)::int AS count,
+     coalesce(sum(jsonb_array_length(positions)),0)::int AS occurrences
+   FROM filtered GROUP BY GROUPING SETS ((),(uf),(kind))
+  ), position_counts AS (
+   SELECT series.dimension,label.value,count(*)::int AS count,NULL::int AS occurrences
+   FROM filtered
+   CROSS JOIN LATERAL (
+    SELECT array_agg(DISTINCT p->>'stage') AS stages,array_agg(DISTINCT p->>'component') AS components,
+      array_agg(DISTINCT p->>'year_label') AS years,array_agg(DISTINCT p->>'age_group') AS ages
+    FROM jsonb_array_elements(filtered.positions) p
+   ) labels
+   CROSS JOIN LATERAL (VALUES ('stage',labels.stages),('component',labels.components),
+                             ('year',labels.years),('age',labels.ages)) series(dimension,labels)
+   CROSS JOIN LATERAL unnest(series.labels) label(value)
+   GROUP BY series.dimension,label.value
+  )
+  SELECT * FROM item_counts UNION ALL SELECT * FROM position_counts ORDER BY dimension,value`,f.values);
+ const counts=(dimension:Dimension)=>rows.filter(row=>row.dimension===dimension).map(({value,count})=>({value,count}));
+ const knownCounts=(dimension:'uf'|'kind')=>counts(dimension).filter((row):row is CountRow<string>=>row.value!==null);
+ const total=rows.find(row=>row.dimension==='total');
+ return {
+  unique_items:total?.count??0,position_occurrences:total?.occurrences??0,
+  by_uf:knownCounts('uf'),by_kind:knownCounts('kind'),by_stage:counts('stage'),
+  by_component:counts('component'),by_year:counts('year'),by_age:counts('age'),
+ };
+}
+
+/** Aggregate each relation once, even when several members satisfy the item filters. */
+export async function analysisRelationCounts(q:Query,publication:string) {
+ const f=itemFilter(q,publication);
+ const {rows}=await pool.query<CountRow<string>&{dimension:string}>(`
+  WITH matching_relations AS MATERIALIZED (
+   SELECT DISTINCT m.relation_id FROM items i
+   JOIN relation_members m ON m.publication_id=i.publication_id AND m.item_id=i.id
+   WHERE ${f.where}
+  )
+  SELECT CASE
+    WHEN grouping(r.relation_type)=0 THEN 'relation_type'
+    WHEN grouping(r.origin)=0 THEN 'origin'
+    WHEN grouping(r.pedagogical_review_status)=0 THEN 'review'
+    WHEN grouping(r.technical_validation_status)=0 THEN 'technical_validation'
+    WHEN grouping(r.publication_status)=0 THEN 'publication_status'
+    ELSE 'total' END AS dimension,
+   coalesce(r.relation_type,r.origin,r.pedagogical_review_status,r.technical_validation_status,r.publication_status) AS value,
+   count(*)::int AS count
+  FROM matching_relations m JOIN relations r ON r.publication_id=$1 AND r.id=m.relation_id
+  GROUP BY GROUPING SETS ((),(r.relation_type),(r.origin),(r.pedagogical_review_status),
+                         (r.technical_validation_status),(r.publication_status))`,f.values);
+ const counts=(dimension:string)=>rows.filter(row=>row.dimension===dimension)
+  .map(({value,count})=>({value,count})).sort((a,b)=>a.value.localeCompare(b.value));
+ return {
+  relations:rows.find(row=>row.dimension==='total')?.count??0,
+  by_relation_type:counts('relation_type'),by_origin:counts('origin'),by_review:counts('review'),
+  by_technical_validation:counts('technical_validation'),by_publication_status:counts('publication_status'),
+ };
+}
+
 export async function analyses(input:Query={},options:{unpaginated?:boolean}={}) {
- const q=boundedQuery(input),publication=await resolvePublication(q.publication),f=itemFilter(q,publication);
- const grouped=(field:string)=>countsBy(`SELECT ${field} AS value,count(*)::int AS count FROM items i WHERE ${f.where} GROUP BY 1 ORDER BY 1`,f.values);
- const [total,by_uf,by_kind,by_stage,by_component,by_year,by_age,occurrences,rels]=await Promise.all([
- countsBy(`SELECT count(*)::int AS count FROM items i WHERE ${f.where}`,f.values),grouped('i.uf'),grouped('i.kind'),
- countsBy(`SELECT p->>'stage' AS value,count(DISTINCT i.id)::int AS count FROM items i CROSS JOIN LATERAL jsonb_array_elements(i.positions) p WHERE ${f.where} GROUP BY 1 ORDER BY 1`,f.values),
- countsBy(`SELECT p->>'component' AS value,count(DISTINCT i.id)::int AS count FROM items i CROSS JOIN LATERAL jsonb_array_elements(i.positions) p WHERE ${f.where} GROUP BY 1 ORDER BY 1`,f.values),
- countsBy(`SELECT p->>'year_label' AS value,count(DISTINCT i.id)::int AS count FROM items i CROSS JOIN LATERAL jsonb_array_elements(i.positions) p WHERE ${f.where} GROUP BY 1 ORDER BY 1`,f.values),
- countsBy(`SELECT p->>'age_group' AS value,count(DISTINCT i.id)::int AS count FROM items i CROSS JOIN LATERAL jsonb_array_elements(i.positions) p WHERE ${f.where} GROUP BY 1 ORDER BY 1`,f.values),
- countsBy(`SELECT coalesce(sum(jsonb_array_length(i.positions)),0)::int AS count FROM items i WHERE ${f.where}`,f.values),
- countsBy(`SELECT DISTINCT r.id,r.relation_type,r.origin,r.technical_validation_status,r.pedagogical_review_status,r.publication_status FROM relations r JOIN relation_members m ON m.publication_id=r.publication_id AND m.relation_id=r.id JOIN items i ON i.publication_id=m.publication_id AND i.id=m.item_id WHERE ${f.where}`,f.values)]);
- const summarize=(key:string)=>{const m=new Map<string,number>();for(const r of rels)m.set(r[key],(m.get(r[key])??0)+1);return[...m].map(([value,count])=>({value,count})).sort((a,b)=>a.value.localeCompare(b.value));};
- const matrix=await nationalMatrix(q,publication,options);
- const items=total[0].count,categories=summarizeKindCategories(by_kind);return result(publication,{matrix,unique_items:items,learning_items:categories.learning,structural_or_documentary_items:items-categories.learning,formative_purpose_items:categories.formative_purpose,experience_items:categories.experience,rights_items:categories.rights,assessment_items:categories.assessment,contextual_items:categories.context,normative_items:categories.normative,unclassified_items:categories.unclassified,kind_categories:categories,learning_kind_policy:ITEM_KIND_POLICY,learning_kinds_included:[...LEARNING_KINDS],position_occurrences:occurrences[0].count,relations:rels.length,by_uf,by_kind:by_kind.map(row=>({...row,category:itemKindCategory(row.value),included_in_learning_items:isLearningKind(row.value)})),by_stage,by_component,by_year,by_age,by_relation_type:summarize('relation_type'),by_origin:summarize('origin'),by_review:summarize('pedagogical_review_status'),by_technical_validation:summarize('technical_validation_status'),by_publication_status:summarize('publication_status'),denominator:{items,relations:rels.length,ufs:27,scope:'Registros canônicos únicos de granularidades diferentes que satisfazem os filtros; não são unidades equivalentes de aprendizagem. Posicionamentos são ocorrências documentadas; grupos/blocos não são anos individuais inferidos.'},methodology:methodology+' '+ITEM_KIND_POLICY.definition+' '+ITEM_KIND_POLICY.legacy_complement,filters:{...q,publication},details_url:'/api/v1/aprendizagens?'+new URLSearchParams(Object.entries({...q,publication}).map(([k,v])=>[k,String(v)]))});
+ const q=boundedQuery(input),publication=await resolvePublication(q.publication);
+ const [counts,links,matrix]=await Promise.all([
+  analysisItemCounts(q,publication),analysisRelationCounts(q,publication),nationalMatrix(q,publication,options),
+ ]);
+ const items=counts.unique_items,categories=summarizeKindCategories(counts.by_kind);
+ return result(publication,{
+  ...counts,...links,matrix,learning_items:categories.learning,structural_or_documentary_items:items-categories.learning,
+  formative_purpose_items:categories.formative_purpose,experience_items:categories.experience,rights_items:categories.rights,
+  assessment_items:categories.assessment,contextual_items:categories.context,normative_items:categories.normative,
+  unclassified_items:categories.unclassified,kind_categories:categories,learning_kind_policy:ITEM_KIND_POLICY,
+  learning_kinds_included:[...LEARNING_KINDS],
+  by_kind:counts.by_kind.map(row=>({...row,category:itemKindCategory(row.value),included_in_learning_items:isLearningKind(row.value)})),
+  denominator:{items,relations:links.relations,ufs:27,scope:'Registros canônicos únicos de granularidades diferentes que satisfazem os filtros; não são unidades equivalentes de aprendizagem. Posicionamentos são ocorrências documentadas; grupos/blocos não são anos individuais inferidos.'},
+  methodology:methodology+' '+ITEM_KIND_POLICY.definition+' '+ITEM_KIND_POLICY.legacy_complement,filters:{...q,publication},
+  details_url:'/api/v1/aprendizagens?'+new URLSearchParams(Object.entries({...q,publication}).map(([k,v])=>[k,String(v)])),
+ });
 }
 async function matrixContext(q:Query,publication:string) {
  const identified=(q.curriculum||q.source_id||q.parent_id)?(await pool.query(`SELECT DISTINCT uf FROM (SELECT uf FROM items WHERE publication_id=$1 AND (($2::text IS NOT NULL AND curriculum_id=$2) OR ($3::text IS NOT NULL AND source_id=$3) OR ($4::text IS NOT NULL AND id=$4)) UNION SELECT uf FROM sources WHERE publication_id=$1 AND id=ANY($5::text[])) namespaces`,[publication,q.curriculum??null,q.source_id??null,q.parent_id??null,[q.curriculum,q.source_id].filter((x):x is string=>typeof x==='string')])).rows.map(x=>x.uf as string):[];
@@ -264,15 +334,22 @@ async function matrixContext(q:Query,publication:string) {
  const projection=(await pool.query(query,values)).rows[0] as {local_items_consulted:number;local_learning_items:number;local_items_with_identified_link:number;national_ids:string[];ufs_with_items:string[]};
  return{local:true,selectedUfs,common,identified,cohortQuery,projection};
 }
-async function nationalMatrix(q:Query,publication:string,options:{unpaginated?:boolean}={}) {
+export async function nationalMatrix(q:Query,publication:string,options:{unpaginated?:boolean}={}) {
  const context=await matrixContext(q,publication),excludedKind=Boolean(q.kind&&!isLearningKind(q.kind));
  const nationalQuery=boundedQuery(context.local?{publication,uf:'BR',page:q.page,limit:q.limit,...(excludedKind?{kind:q.kind}:{})}:{...q,uf:'BR',publication});
  const f=itemFilter(nationalQuery,publication),values:unknown[]=[...f.values,[...LEARNING_KINDS]];let where=f.where+` AND i.kind=ANY($${values.length}::text[])`;
  if(context.local){values.push(context.projection?.national_ids??[]);where+=` AND i.id=ANY($${values.length}::text[])`;}
  const total=(await pool.query(`SELECT count(*)::int total FROM items i WHERE ${where}`,values)).rows[0].total as number;
  const nationalRows=options.unpaginated?await pool.query(`SELECT i.payload FROM items i WHERE ${where} ORDER BY ${f.rank} DESC,i.code NULLS LAST,i.id`,values):await pool.query(`SELECT i.payload FROM items i WHERE ${where} ORDER BY ${f.rank} DESC,i.code NULLS LAST,i.id LIMIT $${values.length+1} OFFSET $${values.length+2}`,[...values,nationalQuery.limit,(nationalQuery.page-1)*nationalQuery.limit]);
- const national=nationalRows.rows.map(r=>r.payload as Learning),nationalIds=national.map(i=>i.id),cover=await coverageContext(publication);
- const relationRows=nationalIds.length?(await pool.query(`SELECT DISTINCT r.payload FROM relations r JOIN relation_members m ON m.publication_id=r.publication_id AND m.relation_id=r.id WHERE r.publication_id=$1 AND m.item_id=ANY($2::text[]) ORDER BY r.payload`,[publication,nationalIds])).rows:[];
+ const national=nationalRows.rows.map(r=>r.payload as Learning),nationalIds=national.map(i=>i.id);
+ const [cover,relationRows]=nationalIds.length?await Promise.all([
+  coverageContext(publication),
+  pool.query(`SELECT DISTINCT r.payload FROM relations r JOIN relation_members m ON m.publication_id=r.publication_id AND m.relation_id=r.id WHERE r.publication_id=$1 AND m.item_id=ANY($2::text[]) ORDER BY r.payload`,[publication,nationalIds]).then(found=>found.rows),
+ ]):[undefined,[]];
+ const matrixStates=Object.entries(UFS).map(([uf,name])=>({uf,name,
+  processed:cover?coverageComplete(cover.rows,cover.sources,cover.contentIdentity,uf,q.stage,q.component):false,
+  cohortLimited:context.local&&context.selectedUfs.includes(uf),
+ }));
  const relations=relationRows.map(x=>x.payload as Relation).filter(r=>relationMatches(r,q));
  const linkedIds=[...new Set(relations.flatMap(r=>r.members.map(m=>m.item_id)))];
  const commonFilter=itemFilter(context.common,publication),columnValues:unknown[]=[...commonFilter.values];let columnPredicate=commonFilter.where;
@@ -281,7 +358,7 @@ async function nationalMatrix(q:Query,publication:string,options:{unpaginated?:b
  const localUf=new Map(locals.map(x=>[x.id,x.uf]));
  const noRowsReason=total?null:excludedKind?`O tipo selecionado é ${ITEM_KIND_CATEGORY_LABELS[itemKindCategory(q.kind!)]} e não compõe o denominador de aprendizagens nacionais desta matriz. Seus registros continuam consultáveis na busca e nas contagens da categoria.`:context.local&&context.projection?.local_items_consulted===0?'Nenhum item local processado corresponde a estes filtros, IDs e edição. O recorte pode estar pendente ou não ser comparável; ajuste os filtros e consulte a cobertura. Isso não comprova ausência pedagógica.':context.local?'O recorte contém itens locais, mas nenhuma referência nacional de aprendizagem foi identificada nos vínculos selecionados. Ausência de vínculo identificado não comprova ausência pedagógica.':q.uf==='BR'&&context.identified.some(uf=>uf!=='BR')?'O identificador de currículo, fonte ou nó selecionado pertence a outra UF e não é comparável com o filtro BR. Ajuste o identificador nacional.':'Nenhuma aprendizagem nacional foi localizada nos filtros selecionados; fontes, edições e contexto podem não ser comparáveis.';
  const cohort=context.projection;const scope={mode:context.local?'local_reference_projection':'national_learning_inventory',row_filters:context.local?{publication,uf:'BR',projected_from_local_links:true,learning_kinds_included:[...LEARNING_KINDS]}:nationalQuery,column_filters:{...context.common,national_learning_kinds:context.local?[...LEARNING_KINDS]:q.kind?[q.kind]:[...LEARNING_KINDS],item_type_policy:'Tipos originais dos itens relacionados são preservados; nenhum tipo ou vínculo comprova equivalência.'},selected_ufs:context.selectedUfs,selected_uf_policy:'Nas UFs selecionadas, somente membros da coorte local filtrada são incluídos; as outras UFs usam o contexto comum, sem IDs ou edições locais alheios.',local_filters:context.local?context.cohortQuery:null,local_items_consulted:cohort?.local_items_consulted??null,local_learning_items:cohort?.local_learning_items??null,local_items_with_identified_link:cohort?.local_items_with_identified_link??null,local_items_without_identified_link:cohort?cohort.local_items_consulted-cohort.local_items_with_identified_link:null,local_ufs_with_items:cohort?.ufs_with_items??null,projected_national_references:context.local?total:null,denominator:{name:context.local?'unique_national_references_projected_from_local_cohort':'national_learning_items_in_selected_national_filters',value:total,unit:'unique_national_learning_items'},comparable:total>0,reason:noRowsReason,link_definition:'Relações selecionadas com itens BR dos tipos de aprendizagem explícitos. Não é cobertura integral nem equivalência. Vínculos rejeitados ficam fora salvo filtro explícito.',local_items_query:context.local?'/api/v1/aprendizagens?'+new URLSearchParams(Object.entries(context.cohortQuery??{}).filter(([,value])=>value!==undefined&&value!==null).map(([key,value])=>[key,String(value)])):null};
- return{rows:national.map(n=>{const rel=relations.filter(r=>r.members.some(m=>m.item_id===n.id));return{national_item:n,ufs:Object.entries(UFS).map(([uf,name])=>{const related=rel.filter(r=>r.members.some(m=>localUf.get(m.item_id)===uf));const ids=[...new Set(related.flatMap(r=>r.members.filter(m=>localUf.get(m.item_id)===uf).map(m=>m.item_id)))];return{uf,name,status:relationState(related,coverageComplete(cover.rows,cover.sources,cover.contentIdentity,uf,q.stage,q.component)),item_ids:ids,item_count:ids.length,relation_count:related.length,cohort_limited:context.local&&context.selectedUfs.includes(uf)};})};}),total,page:options.unpaginated?1:q.page??1,limit:options.unpaginated?national.length:q.limit??25,next:options.unpaginated?null:nextPage(q,publication,total)?.replace('/aprendizagens?','/analises?')??null,pagination_limit:options.unpaginated?undefined:paginationLimit(q.page??1,q.limit??25,total),learning_kinds_included:[...LEARNING_KINDS],scope,no_rows_reason:noRowsReason,definition:context.local?'Referências nacionais de aprendizagem únicas projetadas a partir dos vínculos do recorte local. Este denominador não é o total da BNCC; itens locais sem vínculo identificado permanecem legítimos e consultáveis.':'Inventário de registros nacionais de expectativa de aprendizagem/qualificação dos tipos explícitos × 27 UFs, incluindo competências, objetivos e capacidades sem código. Blocos literais de capacidades contam como um registro, não como subitens inferidos. Finalidades, direitos, avaliação, objetos, unidades, campos e atos normativos ficam fora deste denominador; registros de diferentes granularidades não são unidades equivalentes de aprendizagem.'};
+ return{rows:national.map(n=>{const rel=relations.filter(r=>r.members.some(m=>m.item_id===n.id));return{national_item:n,ufs:matrixStates.map(({uf,name,processed,cohortLimited})=>{const related=rel.filter(r=>r.members.some(m=>localUf.get(m.item_id)===uf));const ids=[...new Set(related.flatMap(r=>r.members.filter(m=>localUf.get(m.item_id)===uf).map(m=>m.item_id)))];return{uf,name,status:relationState(related,processed),item_ids:ids,item_count:ids.length,relation_count:related.length,cohort_limited:cohortLimited};})};}),total,page:options.unpaginated?1:q.page??1,limit:options.unpaginated?national.length:q.limit??25,next:options.unpaginated?null:nextPage(q,publication,total)?.replace('/aprendizagens?','/analises?')??null,pagination_limit:options.unpaginated?undefined:paginationLimit(q.page??1,q.limit??25,total),learning_kinds_included:[...LEARNING_KINDS],scope,no_rows_reason:noRowsReason,definition:context.local?'Referências nacionais de aprendizagem únicas projetadas a partir dos vínculos do recorte local. Este denominador não é o total da BNCC; itens locais sem vínculo identificado permanecem legítimos e consultáveis.':'Inventário de registros nacionais de expectativa de aprendizagem/qualificação dos tipos explícitos × 27 UFs, incluindo competências, objetivos e capacidades sem código. Blocos literais de capacidades contam como um registro, não como subitens inferidos. Finalidades, direitos, avaliação, objetos, unidades, campos e atos normativos ficam fora deste denominador; registros de diferentes granularidades não são unidades equivalentes de aprendizagem.'};
 }
 
 /** Compatibility helper for bounded small exports/tests. Production jobs use streamExportToFile. */

@@ -3,7 +3,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from pipeline.simple_states import UFS, load_states
+from pipeline.simple_states import UFS, _row_sha256, load_states
 
 
 def write(path, value):
@@ -109,6 +109,39 @@ class SimpleStatesTest(unittest.TestCase):
         self.assertEqual("Bebês", item["positions"][0]["age_group"])
         self.assertEqual(55, len(scopes))
         self.assertEqual(["EF", "EI", "EM"], next(s for s in sources if s["id"] == "ac")["stages"])
+
+    def test_applies_documentary_text_revision_with_source_and_input_checks(self):
+        original = row("AC", "EF", codigo="EF01CI02", texto="Primeira habilidade. (EF01CI03) Segunda habilidade.",
+                       origem_texto=None, componente="Ciências", anos=[1], paginas_pdf=[3])
+        self.set_rows("AC", "EF", [original])
+        path = self.root / "revisoes-texto.json"
+        recovered = {"id": "ac-ef-000001-separada-1", "codigo": "EF01CI03", "texto": "Segunda habilidade.",
+                     "componente": "Ciências", "anos": [1]}
+        revisions = {"versao_schema": 1, "fontes": {"ac": self.sources[0]["sha256"]},
+                     "particoes": {"bnccs-ac-ef.json": {original["id"]: {
+                         "sha256_antes": _row_sha256(original), "texto": "Primeira habilidade.", "novas": [recovered],
+                     }}}}
+        write(path, revisions)
+
+        _, items, coverage = load_states(self.root)
+        first, second = items[:2]
+        self.assertEqual((original["id"], original["codigo"], "Primeira habilidade."),
+                         (first["id"], first["code"], first["text"]))
+        self.assertEqual((recovered["id"], recovered["codigo"], "pdf"),
+                         (second["id"], second["code"], second["code_origin"]))
+        self.assertEqual({"source_id": "ac", "page": 3, "excerpt": recovered["texto"]}, second["evidence"][0])
+        self.assertEqual(2, coverage[0]["item_count"])
+        self.assertEqual(original["texto"], json.loads(
+            (self.root / "bnccs-ac-ef.json").read_text())["aprendizagens"][0]["texto"])
+
+        self.set_rows("AC", "EF", [dict(original, texto="Outro conteúdo.")])
+        with self.assertRaisesRegex(ValueError, "registro diverge da entrada"):
+            load_states(self.root)
+        self.set_rows("AC", "EF", [original])
+        revisions["fontes"]["ac"] = "f" * 64
+        write(path, revisions)
+        with self.assertRaisesRegex(ValueError, "fonte diverge da revisão"):
+            load_states(self.root)
 
     def test_preserves_uncoded_local_kinds_and_multipage_evidence(self):
         positions = [{"stage": "EF", "area": "Ciências da Natureza", "component": "Ciências",

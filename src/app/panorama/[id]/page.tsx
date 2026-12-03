@@ -4,13 +4,11 @@ import { stateVersions, type LinkedState } from '@/domain/state-versions';
 import { isLearningKind } from '@/domain/item-kinds';
 import { panoramaPageQuery, panoramaHiddenFilters } from '@/domain/panorama-query';
 import { stateVersionCategory, stateVersionLabels } from '@/shared/state-version-display';
-import { linkedLearnings } from '@/components/linked-learnings';
 import {
   canonicalParam, found, Heading, Publication, LearningCard, DataTable, rows,
   string, format, label, queryFrom, url, type SearchParams,
 } from '@/components/view';
 import { ShareButton, PrintButton, ExportButton } from '@/components/actions';
-import type { Learning } from '@/shared/contracts';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,20 +26,18 @@ const versionGroups = [
   ['related', 'Outros registros relacionados'],
 ] as const;
 
-function VersionRecords({ state, publication, previews }: {
-  state: LinkedState; publication: string; previews: Map<string, Learning>;
-}) {
+function VersionRecords({ state, publication }: { state: LinkedState; publication: string }) {
   return versionGroups.map(([key, heading]) => {
     const records = state[key];
     if (!records.length) return null;
     return <section key={key}>
       <h3>{heading}</h3>
-      <ul>{records.map((record, index) => <li key={record.id}>
+      <ul>{records.map(record => <li key={record.id}>
         <Link href={url('/aprendizagens/' + encodeURIComponent(record.id), { publication })}>
           {record.code ?? 'Registro sem código'}
         </Link>
         <span className="muted"> · {record.status ? relationStatus[record.status] : 'Identificação pelo código estadual'}</span>
-        {index === 0 && previews.has(record.id) && <p className="official-text">{previews.get(record.id)?.text}</p>}
+        {record.text?.trim() && <p className="official-text">{record.text}</p>}
       </li>)}</ul>
     </section>;
   });
@@ -58,11 +54,8 @@ export default async function Panorama({ params, searchParams }: { params: Promi
   if (query.relation_type) types.add(String(query.relation_type));
 
   const compareVersions = Boolean(national.code && isLearningKind(national.kind));
-  const states = compareVersions ? (await stateVersions(result.publication, [id])).get(id) ?? [] : [];
+  const states = compareVersions ? (await stateVersions(result.publication, [id], { includeText: true })).get(id) ?? [] : [];
   const versionsByUf = new Map(states.map(state => [state.uf, state]));
-  // Preview one wording per form and UF. Every record links to its full text and source.
-  const previewIds = states.flatMap(state => versionGroups.flatMap(([key]) => state[key].slice(0, 1).map(record => record.id)));
-  const previews = await linkedLearnings(previewIds, result.publication);
 
   return <>
     <Link className="back-link" href={url('/aprendizagens/' + encodeURIComponent(id), fixed)}>← Voltar ao texto da BNCC</Link>
@@ -109,7 +102,7 @@ export default async function Panorama({ params, searchParams }: { params: Promi
             {(filtered || (!compareVersions && count > 0)) && <> · {format(count)} {count === 1 ? 'registro' : 'registros'} no recorte</>}
           </span></summary>
           <div>
-            {compareVersions && version && <VersionRecords state={version} publication={result.publication} previews={previews} />}
+            {compareVersions && version && <VersionRecords state={version} publication={result.publication} />}
             {compareVersions && !version && <p>O catálogo ainda não identificou o código-base ou uma adaptação nos registros desta UF.</p>}
             {compareVersions ? count > 0 ? <details>
               <summary>Vínculos do recorte · {status} · {format(count)} {count === 1 ? 'registro' : 'registros'}</summary>

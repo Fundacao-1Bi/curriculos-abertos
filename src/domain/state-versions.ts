@@ -6,6 +6,7 @@ import { linkedStateStatus } from './service';
 export interface StateVersion {
   id: string;
   code: string | null;
+  text?: string;
   /** Null when the association comes only from the structure of the printed code. */
   status: ReturnType<typeof linkedStateStatus> | null;
 }
@@ -78,12 +79,12 @@ export function versionEvidence(national: string | null, local: string | null, u
   };
 }
 
-/** Read-only edition-wide inventory for a page of actual national IDs. Only the code and identity of each occurrence travel to the UI. */
-export async function stateVersions(publication: string, nationalIds: string[]): Promise<Map<string, LinkedState[]>> {
+/** Read-only edition-wide inventory for national IDs in an already resolved public edition. */
+export async function stateVersions(publication: string, nationalIds: string[], { includeText = false } = {}): Promise<Map<string, LinkedState[]>> {
   const versions = new Map<string, Map<UF, LinkedState>>();
   for (const id of nationalIds) versions.set(id, new Map());
   if (!versions.size) return new Map();
-  type Row = {national_id: string; national_code: string | null; local_id: string; uf: UF; code: string | null; links: Link[]};
+  type Row = {national_id: string; national_code: string | null; local_id: string; uf: UF; code: string | null; links: Link[]; text?: string};
   const {rows} = await pool.query<Row>(`
     WITH national AS MATERIALIZED (
       SELECT id, code FROM items WHERE publication_id = $1 AND id = ANY($2::text[]) AND uf = 'BR'
@@ -104,18 +105,22 @@ export async function stateVersions(publication: string, nationalIds: string[]):
       WHERE n.code ~* '^(EI|EF|EM)[0-9]{2}[A-Z]{2,3}[0-9]{2,3}$'
         AND NOT EXISTS (SELECT 1 FROM items other WHERE other.publication_id = $1 AND other.uf = 'BR'
                         AND other.code = n.code AND other.id <> n.id)
+    ), grouped AS (
+      SELECT national_id, national_code, local_id, uf, code,
+        coalesce(jsonb_agg(DISTINCT link) FILTER (WHERE link IS NOT NULL), '[]'::jsonb) AS links
+      FROM candidates GROUP BY national_id, national_code, local_id, uf, code
     )
-    SELECT national_id, national_code, local_id, uf, code,
-      coalesce(jsonb_agg(DISTINCT link) FILTER (WHERE link IS NOT NULL), '[]'::jsonb) AS links
-    FROM candidates GROUP BY national_id, national_code, local_id, uf, code
-    ORDER BY national_id, uf, code NULLS LAST, local_id`, [publication, [...versions.keys()], LEARNING_KINDS]);
+    SELECT g.* ${includeText ? ', occurrence.text' : ''}
+    FROM grouped g
+    ${includeText ? 'JOIN items occurrence ON occurrence.publication_id = $1 AND occurrence.id = g.local_id' : ''}
+    ORDER BY g.national_id, g.uf, g.code NULLS LAST, g.local_id`, [publication, [...versions.keys()], LEARNING_KINDS]);
 
   for (const row of rows) {
     const evidence = versionEvidence(row.national_code, row.code, row.uf, row.links);
     if (!evidence) continue;
     const states = versions.get(row.national_id)!;
     const state = states.get(row.uf) ?? {uf: row.uf, base: [], variants: [], related: []};
-    state[evidence.kind].push({id: row.local_id, code: row.code, status: evidence.status});
+    state[evidence.kind].push({id: row.local_id, code: row.code, status: evidence.status, ...(includeText && {text: row.text})});
     states.set(row.uf, state);
   }
   return new Map(Array.from(versions, ([id, states]) => [id, [...states.values()]]));

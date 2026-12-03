@@ -46,6 +46,45 @@ def _read(path):
         raise ValueError(f"{path.name}: {error}") from error
 
 
+def _row_sha256(row):
+    canonical = json.dumps(row, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(canonical.encode()).hexdigest()
+
+
+def _apply_text_revisions(filename, rows, catalog, revisions):
+    changes = revisions["particoes"].pop(filename, {})
+    if not changes:
+        return rows
+    revised = {}
+    rows_by_id = {row["id"]: row for row in rows}
+    existing_locations = {(row["fonte_id"], row["codigo"], page)
+                          for row in rows for page in (row["paginas_pdf"] or [])}
+    for item_id, change in changes.items():
+        row = rows_by_id.get(item_id)
+        if row is None or _row_sha256(row) != change["sha256_antes"]:
+            raise ValueError(f"{item_id}: registro diverge da entrada da revisão de texto")
+        source_id = row["fonte_id"]
+        source = catalog.get(source_id)
+        if not source or source["sha256"] != revisions["fontes"].get(source_id):
+            raise ValueError(f"{item_id}: fonte diverge da revisão de texto")
+        if row["origem_texto"] not in ("curriculo", None) or not row["paginas_pdf"] or "evidencias" in row:
+            raise ValueError(f"{item_id}: revisão exige texto do currículo vinculado à página física")
+        corrected = {**row, "texto": change["texto"], "origem_texto": "curriculo"}
+        additions = []
+        for record in change.get("novas", []):
+            if len(row["paginas_pdf"]) != 1:
+                raise ValueError(f"{record['id']}: revisão exige uma página física para a nova ocorrência")
+            code = record["codigo"]
+            locations = {(source_id, code, page) for page in row["paginas_pdf"]}
+            if existing_locations.intersection(locations):
+                raise ValueError(f"{record['id']}: código já catalogado na página da revisão")
+            existing_locations.update(locations)
+            additions.append({**record, "origem_texto": "curriculo", "origem_codigo": "pdf",
+                              "fonte_id": source_id, "paginas_pdf": row["paginas_pdf"]})
+        revised[item_id] = [corrected, *additions]
+    return [record for row in rows for record in revised.get(row["id"], [row])]
+
+
 def _load_sources(directory, catalog):
     data, _ = _read(directory / "fontes.json")
     if not isinstance(data, list):
@@ -111,9 +150,7 @@ def _code_origin(uf, stage, row):
     if declared:
         return declared
     if uf == "AC" and stage == "EF" and row["fonte_id"] == "ac-cru-ei-ef":
-        digest = hashlib.sha256(json.dumps(row, ensure_ascii=False, sort_keys=True,
-                                          separators=(",", ":")).encode()).hexdigest()
-        origin = _acre_code_origins().get((row["id"], digest))
+        origin = _acre_code_origins().get((row["id"], _row_sha256(row)))
         if origin:
             return origin
     return "catalogue"
@@ -230,11 +267,17 @@ def _convert(row, uf, stage, filename, source_id):
 
 def load_states(input_dir: Path, infantil_dir: Path | None = None,
                 updates_dir: Path | None = None) -> tuple[list[dict], list[dict], list[dict]]:
-    """Load EF and EM in every UF, plus available EI and optional PDF updates."""
+    """Load EF and EM in every UF, plus available EI, PDF updates and text revisions."""
     catalog = {}
     _load_sources(input_dir, catalog)
     if infantil_dir is not None:
         _load_sources(infantil_dir, catalog)
+    revisions_path = input_dir / "revisoes-texto.json"
+    revisions = {"particoes": {}}
+    if revisions_path.exists():
+        revisions, _ = _read(revisions_path)
+        if revisions.get("versao_schema") != 1:
+            raise ValueError(f"{revisions_path.name}: versão não reconhecida")
     sources, items, coverage, ids = {}, [], [], set()
     by_source = defaultdict(lambda: defaultdict(set))
     for uf in UFS:
@@ -258,6 +301,8 @@ def load_states(input_dir: Path, infantil_dir: Path | None = None,
                 else:
                     from simple_pdf import apply_updates
                 rows = apply_updates(uf, stage, rows, catalog, updates_dir)
+            if stage != "EI":
+                rows = _apply_text_revisions(filename, rows, catalog, revisions)
             if not rows:
                 if stage == "EI":
                     continue
@@ -298,6 +343,8 @@ def load_states(input_dir: Path, infantil_dir: Path | None = None,
                              "items_without_component": missing_component,
                              "technical_verification": "processed", "ready": False, "reconciled": False,
                              "pending": ["Cobertura integral dos documentos e componentes ainda não aferida."]})
+    if revisions["particoes"]:
+        raise ValueError(f"Partições sem aplicação na revisão de texto: {', '.join(revisions['particoes'])}")
     for source in sources.values():
         stages = by_source[source["id"]]
         source["stages"] = sorted(stages)

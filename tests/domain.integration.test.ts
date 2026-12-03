@@ -5,6 +5,7 @@ import { migrate } from '../scripts/migrate';
 import { pool } from '../src/db/client';
 import { importBundle,setDefaultPublication,validateBundle } from '../src/domain/publication';
 import { searchGroupedLearnings } from '../src/domain/grouped-search';
+import { stateVersions } from '../src/domain/state-versions';
 import { publishVisibility } from '../src/domain/visibility';
 import { searchLearnings,getLearning,batchLearnings,listUfs,listCurricula,getStructure,listSources,getSource,listPublications,coverage,listRelations,panorama,compare,analyses,exportData } from '../src/domain/service';
 import { csvCell } from '../src/domain/normalize';
@@ -41,6 +42,11 @@ test('search cards group before pagination and keep state-specific codes and the
  assert.equal(beyond.total, 3);
 });
 test('bundle validation rejects duplicate IDs, dangling sources and missing localizers',()=>{validateBundle(bundle);assert.throws(()=>validateBundle({...bundle,items:[...bundle.items,bundle.items[0]]}),/duplicado/);assert.throws(()=>validateBundle({...bundle,items:[{...bundle.items[0],uf:'SP'}]}),/UF divergente/);assert.throws(()=>validateBundle({...bundle,items:[{...bundle.items[0],positions:[{...bundle.items[0].positions[0],stage:'EM'}]}]}),/Etapa divergente/);assert.throws(()=>validateBundle({...bundle,items:[{...bundle.items[0],pedagogical_review_status:'human_reviewed'}]}),/sem evento humano/);assert.throws(()=>validateBundle({...bundle,items:[{...bundle.items[0],source_id:'missing'}]}),/não encontrada/);assert.throws(()=>validateBundle({...bundle,items:[{...bundle.items[0],evidence:[{source_id:'test-source-BR',page:null,printed_page:null,section:null,excerpt:'test'}]}]}),/Localizador/);});
+test('panorama can display the separate wording of every state adaptation', {skip:!allowed}, async () => {
+ const result=await stateVersions(bundle.id,['br-a'],{includeText:true});
+ const sp=result.get('br-a')?.find(state=>state.uf==='SP');
+ assert.deepEqual(sp?.variants.map(({id,text})=>[id,text]),bundle.items.slice(1,3).map(({id,text})=>[id,text]));
+});
 test('CSV neutralizes executable formulas and quotes without altering canonical JSON',()=>{assert.equal(csvCell('=SUM(1,2)'),`"'=SUM(1,2)"`);assert.equal(csvCell('a"b'),`"a""b"`);assert.equal(bundle.items[0].text,'Relações de proporção e números.');});
 test('real PostgreSQL contracts and filters',{skip:!allowed},async()=>{
  const exact=await searchLearnings({q:'EF69MA01',limit:1});assert.equal(exact.data[0].code,'EF69MA01');assert.equal(exact.total,3);assert.match(String(exact.next),/publication=test-publication-1/);
@@ -270,4 +276,24 @@ test('year filter includes empty years only when unknown positions are requested
  const q={publication:local.id,uf:'SP',stage:'EF',year:'7'};
  assert.deepEqual((await searchLearnings(q)).data.map(row=>row.id),['year-match']);
  assert.deepEqual(new Set((await searchLearnings({...q,include_unknown_positions:true})).data.map(row=>row.id)),new Set(['year-empty','year-null','year-match']));
+});
+
+test('analyses count each item once per label and each relation once across matching members', {skip:!allowed}, async()=>{
+ const [national, firstLocal, ...otherItems]=bundle.items;
+ const edition:Bundle={...bundle,id:'test-analyses-distinct-counts',items:[
+  national,{...firstLocal,positions:[...firstLocal.positions,{...firstLocal.positions[0],period:'2º bimestre'}]},
+  ...otherItems,{...item('no-position','RJ','TEST-NO-POSITION',null,'Registro sem posição.'),positions:[]},
+ ]};
+ await importBundle(edition,{makeDefault:true});
+ const {data}=await analyses({publication:edition.id});
+ assert.equal(data.unique_items,5);
+ assert.equal(data.position_occurrences,5);
+ assert.deepEqual(data.by_stage,[{value:'EF',count:4}]);
+ assert.deepEqual(data.by_component,[{value:'Matemática',count:4}]);
+ assert.deepEqual(data.by_year,[{value:'6º ao 9º',count:3},{value:null,count:1}]);
+ assert.deepEqual(data.by_age,[{value:null,count:4}]);
+ assert.equal(data.relations,2);
+ const sp=await analyses({publication:edition.id,uf:'SP'});
+ assert.equal(sp.data.relations,1);
+ assert.deepEqual(sp.data.by_relation_type,[{value:'desdobramento',count:1}]);
 });

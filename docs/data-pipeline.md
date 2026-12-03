@@ -49,6 +49,8 @@ A mediana das 27 UFs, somadas as três etapas, passou de 2.023 para 2.171 ocorr�
 
 Em 1º de dezembro, a revisão dos arquivos de entrada identificou o componente das 1.339 ocorrências. A sigla do código orientou a busca, e a seção ou o cabeçalho nas páginas físicas confirmou a disciplina estadual. Em Roraima, 84 habilidades com a sigla local `LE` pertencem a Língua Espanhola. No Tocantins, foram preservados cinco códigos com sufixo estadual. O carregador reconheceu todas as disciplinas corrigidas. [Contagens, páginas e fontes da revisão](evidence/catalogo-componentes-rr-to-20261201.json)
 
+Em 3 de dezembro, a comparação entre os enunciados estaduais e a BNCC nacional em EF e EM motivou uma revisão de 41 textos e a recuperação de 26 ocorrências. O arquivo `revisoes-texto.json` acompanha as entradas estaduais. A consolidação verifica o hash do registro original e da edição da fonte antes de aplicar cada alteração. [Método, contagens e fontes conferidas](evidence/auditoria-enunciados-bncc-20261203.md)
+
 Na EI do Rio de Janeiro, as páginas físicas 35 a 110 do referencial apresentam seis direitos em cada um dos cinco campos de experiência e remetem à BNCC para as faixas etárias. No Acre, 291 capacidades ainda preservam separações tipográficas de linha do PDF. No Maranhão e no Acre, os quadros integrais de Educação Digital aprovados pelos conselhos seguem pendentes de aquisição. No caderno maranhense de Ensino Médio, as buscas tampouco localizaram as grafias `EM13CHS405` e `EM13CH101`.
 
 ## Atualização por PDF
