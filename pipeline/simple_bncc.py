@@ -1,4 +1,4 @@
-"""Import the attributed BNCC vocabularies and link exact codes in state records."""
+"""Import the attributed BNCC vocabularies and link state records to them."""
 from __future__ import annotations
 
 import hashlib
@@ -38,6 +38,37 @@ STATE_CODE_LINKS = {
 def normalize_text(text: str) -> str:
     decomposed = unicodedata.normalize("NFD", text)
     return " ".join("".join(c for c in decomposed if not unicodedata.combining(c)).lower().split())
+
+
+def wording_key(text: str) -> tuple[str, ...]:
+    """Compare words in order, ignoring accents, case, spacing and punctuation."""
+    return tuple(re.findall(r"[^\W_]+", normalize_text(text)))
+
+
+def _editorial_association(item, national_by_code):
+    association = item["associacao_bncc"]
+    national_code = association["codigo"]
+    target = national_by_code.get(national_code)
+    if target is None or not any(p["stage"] == national_code[:2] for p in item["positions"]):
+        raise ValueError(f"{item['id']}: referência nacional incompatível com a etapa")
+    criterion = association["criterio"]
+    if criterion == "texto_exato":
+        assigned = national_code
+        method = "df-matching-vocabulary-wording"
+        scope = "Enunciados coincidentes após normalização de caixa, acentos, espaçamento e pontuação."
+        if wording_key(item["text"]) != wording_key(target["text"]):
+            raise ValueError(f"{item['id']}: redação diverge da referência nacional")
+    elif criterion == "equivalencia":
+        assigned = national_code + "DF"
+        method = "df-editorial-equivalence"
+        scope = association["justificativa"]
+        if not isinstance(scope, str) or not scope.strip() or wording_key(item["text"]) == wording_key(target["text"]):
+            raise ValueError(f"{item['id']}: equivalência exige redação distinta e justificativa")
+    else:
+        raise ValueError(f"{item['id']}: critério de associação desconhecido")
+    if assigned != item["code"] and assigned not in item.get("code_aliases", []):
+        raise ValueError(f"{item['id']}: código atribuído diverge da associação à BNCC")
+    return target, method, scope
 
 
 def _position(stage: str, code: str) -> dict:
@@ -107,7 +138,7 @@ def load_bncc(input_dir: Path) -> tuple[list[dict], list[dict]]:
 
 
 def code_relations(national_items: list[dict], state_items: list[dict]) -> list[dict]:
-    """Exact, case-sensitive vocabulary lookup. Preserve all local occurrences and suffixes."""
+    """Link matching vocabulary keys and explicitly documented editorial associations."""
     national_by_code = {item["code"]: item for item in national_items}
     if len(national_by_code) != len(national_items):
         raise ValueError("Chaves repetidas no vocabulário nacional")
@@ -115,11 +146,13 @@ def code_relations(national_items: list[dict], state_items: list[dict]) -> list[
     for item in state_items:
         if item["code"] is None:
             continue
-        target = national_by_code.get(item["code"])
-        if target is None:
-            continue
         code_origin = item.get("code_origin")
-        if code_origin in STATE_CODE_LINKS:
+        if "associacao_bncc" in item:
+            target, method, scope = _editorial_association(item, national_by_code)
+            origin = "interpretacao_editorial"
+        elif (target := national_by_code.get(item["code"])) is None:
+            continue
+        elif code_origin in STATE_CODE_LINKS:
             origin = "interpretacao_editorial"
             method, scope = STATE_CODE_LINKS[code_origin]
         else:

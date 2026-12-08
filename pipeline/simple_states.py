@@ -85,6 +85,51 @@ def _apply_text_revisions(filename, rows, catalog, revisions):
     return [record for row in rows for record in revised.get(row["id"], [row])]
 
 
+def _apply_df_associations(filename, rows, catalog, associations):
+    changes = associations["particoes"].pop(filename, {})
+    if not changes:
+        return rows
+    amended = []
+    for row in rows:
+        item_id = row["id"]
+        change = changes.pop(item_id, None)
+        if change is None:
+            amended.append(row)
+            continue
+        source_id = row["fonte_id"]
+        source = catalog.get(source_id)
+        if not source or source["sha256"] != associations["fontes"].get(source_id):
+            raise ValueError(f"{item_id}: fonte diverge da associação à BNCC")
+        if not row["paginas_pdf"]:
+            raise ValueError(f"{item_id}: associação à BNCC exige página física")
+        association = change["associacao_bncc"]
+        digest = _row_sha256(row)
+        if digest == change["sha256_depois"] and row.get("associacao_bncc") == association:
+            amended.append(row)
+            continue
+        if digest != change["sha256_antes"] or "associacao_bncc" in row:
+            raise ValueError(f"{item_id}: registro diverge da entrada da associação à BNCC")
+        code = association["codigo"]
+        if association["criterio"] == "equivalencia":
+            code += "DF"
+        elif association["criterio"] != "texto_exato":
+            raise ValueError(f"{item_id}: critério de associação desconhecido")
+        if row["codigo"] is None:
+            if row.get("official_code_present_in_source") is True:
+                raise ValueError(f"{item_id}: código impresso ainda não identificado")
+            result = {**row, "codigo": code, "origem_codigo": "inferred",
+                      "official_code_present_in_source": False, "associacao_bncc": association}
+        else:
+            aliases = list(dict.fromkeys([*row.get("code_aliases", []), code]))
+            result = {**row, "code_aliases": aliases, "associacao_bncc": association}
+        if _row_sha256(result) != change["sha256_depois"]:
+            raise ValueError(f"{item_id}: resultado diverge da associação à BNCC")
+        amended.append(result)
+    if changes:
+        raise ValueError(f"{filename}: registros ausentes na associação à BNCC: {', '.join(changes)}")
+    return amended
+
+
 def _load_sources(directory, catalog):
     data, _ = _read(directory / "fontes.json")
     if not isinstance(data, list):
@@ -235,7 +280,15 @@ def _convert(row, uf, stage, filename, source_id):
         raise ValueError(f"{item_id}: origem_texto inválida")
     code_origin = _code_origin(uf, stage, row)
     notes = []
-    if code_origin == "inferred":
+    association = row.get("associacao_bncc")
+    if association:
+        national_code = association["codigo"]
+        if association["criterio"] == "texto_exato":
+            notes.append(f"O catálogo associou a habilidade {national_code} da BNCC por coincidência de redação.")
+        elif association["criterio"] == "equivalencia":
+            notes.append(f"O catálogo atribuiu {national_code}DF por equivalência editorial com {national_code} da BNCC. "
+                         f"{association['justificativa']}")
+    elif code_origin == "inferred":
         notes.append("O catálogo atribui o código BNCC por correspondência com o registro estadual.")
     elif code_origin == "collective_adoption":
         notes.append("O currículo declara a adoção do conjunto de habilidades da BNCC do componente. "
@@ -265,9 +318,9 @@ def _convert(row, uf, stage, filename, source_id):
     return result
 
 
-def load_states(input_dir: Path, infantil_dir: Path | None = None,
-                updates_dir: Path | None = None) -> tuple[list[dict], list[dict], list[dict]]:
-    """Load EF and EM in every UF, plus available EI, PDF updates and text revisions."""
+def load_states(input_dir: Path, infantil_dir: Path | None = None, updates_dir: Path | None = None,
+                *, associations_path: Path | None = None) -> tuple[list[dict], list[dict], list[dict]]:
+    """Load catalogue partitions, PDF and text revisions, and optional DF associations."""
     catalog = {}
     _load_sources(input_dir, catalog)
     if infantil_dir is not None:
@@ -278,6 +331,11 @@ def load_states(input_dir: Path, infantil_dir: Path | None = None,
         revisions, _ = _read(revisions_path)
         if revisions.get("versao_schema") != 1:
             raise ValueError(f"{revisions_path.name}: versão não reconhecida")
+    associations = {"particoes": {}}
+    if associations_path is not None:
+        associations, _ = _read(associations_path)
+        if associations.get("versao_schema") != 1:
+            raise ValueError(f"{associations_path.name}: versão não reconhecida")
     sources, items, coverage, ids = {}, [], [], set()
     by_source = defaultdict(lambda: defaultdict(set))
     for uf in UFS:
@@ -303,6 +361,8 @@ def load_states(input_dir: Path, infantil_dir: Path | None = None,
                 rows = apply_updates(uf, stage, rows, catalog, updates_dir)
             if stage != "EI":
                 rows = _apply_text_revisions(filename, rows, catalog, revisions)
+            if uf == "DF":
+                rows = _apply_df_associations(filename, rows, catalog, associations)
             if not rows:
                 if stage == "EI":
                     continue
@@ -345,6 +405,8 @@ def load_states(input_dir: Path, infantil_dir: Path | None = None,
                              "pending": ["Cobertura integral dos documentos e componentes ainda não aferida."]})
     if revisions["particoes"]:
         raise ValueError(f"Partições sem aplicação na revisão de texto: {', '.join(revisions['particoes'])}")
+    if associations["particoes"]:
+        raise ValueError(f"Partições sem aplicação na associação à BNCC: {', '.join(associations['particoes'])}")
     for source in sources.values():
         stages = by_source[source["id"]]
         source["stages"] = sorted(stages)

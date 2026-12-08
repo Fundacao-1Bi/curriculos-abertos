@@ -170,6 +170,62 @@ class SimpleStatesTest(unittest.TestCase):
         self.assertEqual(scopes[0]["items_without_component"], 0)
         self.assertIn("Ciências", next(s for s in sources if s["id"] == "ac")["components"])
 
+    def test_applies_df_associations_and_accepts_the_verified_post_image(self):
+        infant = self.root / "ei"
+        infant.mkdir()
+        source = next(entry for entry in self.sources if entry["id"] == "df")
+        write(infant / "fontes.json", [source])
+        before = {
+            "EI": row("DF", "EI", codigo=None, faixa_etaria="Bebês"),
+            "EF": row("DF", "EF", codigo=None, official_code_present_in_source=False),
+            "EM": row("DF", "EM", codigo="MAT47FG"),
+        }
+        association = {
+            "EI": {"codigo": "EI01EO01", "criterio": "texto_exato"},
+            "EF": {"codigo": "EF01CI01", "criterio": "texto_exato"},
+            "EM": {"codigo": "EM13MAT310", "criterio": "equivalencia", "justificativa": "Mesmo objetivo."},
+        }
+        after = {
+            stage: dict(before[stage], codigo=association[stage]["codigo"], origem_codigo="inferred",
+                        official_code_present_in_source=False, associacao_bncc=association[stage])
+            for stage in ("EI", "EF")
+        }
+        after["EM"] = dict(before["EM"], code_aliases=["EM13MAT310DF"], associacao_bncc=association["EM"])
+        overlay = {"versao_schema": 1, "fontes": {"df": source["sha256"]}, "particoes": {}}
+        for stage, original in before.items():
+            filename = f"bnccs-df-{stage.lower()}.json"
+            write((infant if stage == "EI" else self.root) / filename, partition("DF", stage, [original]))
+            overlay["particoes"][filename] = {original["id"]: {
+                "sha256_antes": _row_sha256(original), "sha256_depois": _row_sha256(after[stage]),
+                "associacao_bncc": association[stage],
+            }}
+        path = self.root / "associacoes-df.json"
+        write(path, overlay)
+
+        def load():
+            return {item["positions"][0]["stage"]: item
+                    for item in load_states(self.root, infant, associations_path=path)[1]
+                    if item["uf"] == "DF"}
+
+        items = load()
+        self.assertEqual(["EI01EO01", "EF01CI01", "MAT47FG"], [items[s]["code"] for s in ("EI", "EF", "EM")])
+        self.assertEqual(["EM13MAT310DF"], items["EM"]["code_aliases"])
+        self.assertIn("equivalência editorial", items["EM"]["editorial_note"])
+        self.assertEqual(before["EF"]["texto"], items["EF"]["text"])
+        self.assertEqual(before["EF"]["paginas_pdf"], [entry["page"] for entry in items["EF"]["evidence"]])
+
+        self.set_rows("DF", "EM", [after["EM"]])
+        self.assertEqual(items, load())
+        self.set_rows("DF", "EM", [dict(after["EM"], code_aliases=["EM13MAT999DF"])])
+        with self.assertRaisesRegex(ValueError, "registro diverge da entrada da associação"):
+            load()
+
+        self.set_rows("DF", "EM", [before["EM"]])
+        overlay["fontes"]["df"] = "f" * 64
+        write(path, overlay)
+        with self.assertRaisesRegex(ValueError, "fonte diverge da associação"):
+            load()
+
     def test_rejects_broken_identity_reference_and_coverage(self):
         evidence = {"source_id": "ac", "page": 3, "excerpt": "Conhecer relações entre"}
         cases = [

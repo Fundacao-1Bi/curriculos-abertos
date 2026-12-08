@@ -53,6 +53,14 @@ Em 3 de dezembro, a comparação entre os enunciados estaduais e a BNCC nacional
 
 Na EI do Rio de Janeiro, as páginas físicas 35 a 110 do referencial apresentam seis direitos em cada um dos cinco campos de experiência e remetem à BNCC para as faixas etárias. No Acre, 291 capacidades ainda preservam separações tipográficas de linha do PDF. No Maranhão e no Acre, os quadros integrais de Educação Digital aprovados pelos conselhos seguem pendentes de aquisição. No caderno maranhense de Ensino Médio, as buscas tampouco localizaram as grafias `EM13CHS405` e `EM13CH101`.
 
+## Associações à BNCC no Distrito Federal
+
+O catálogo atribui o código nacional quando os enunciados coincidem após normalização de caixa, acentos, espaços e pontuação, com etapa e posição curricular compatíveis. Para equivalências com outra redação, o catálogo acrescenta o sufixo `DF` ao código nacional. Os registros mantêm o enunciado, o identificador e a página de origem. No Ensino Médio, o código impresso continua no campo principal, e o código associado pode ser usado na busca.
+
+A rodada de dezembro de 2026 incorporou 53 coincidências e 58 equivalências na Educação Infantil, 225 e 184 no Ensino Fundamental, e 2 e 32 no Ensino Médio. A busca por similaridade priorizou candidatos, e a análise comparou ação, conteúdo e condições de aprendizagem. A cobertura de paráfrases é parcial, e as equivalências aguardam revisão pedagógica humana.
+
+O [registro das associações do DF](../data/catalogo/associacoes-df.json) guarda o identificador, a referência nacional, os hashes de conferência e a justificativa de cada equivalência. A consolidação aplica o registro às entradas do DF e interrompe em caso de divergência.
+
 ## Atualização por PDF
 
 Para atualizar uma fonte, escolha o ID em `fontes.json` e informe um PDF com camada de texto, a UF e a etapa. O comando abaixo ilustra uma nova fonte de EF em São Paulo.

@@ -7,6 +7,28 @@ from pipeline.simple_bncc import code_relations, load_bncc
 
 
 class SimpleBnccTest(unittest.TestCase):
+    def test_df_editorial_association_links_the_unsuffixed_national_code(self):
+        code = "EF35LP15"
+        national = {"code": code, "id": "nacional", "text": "Opinar sobre tema escolar.",
+                    "evidence": [{"section": "Tabela nacional"}]}
+        state = {"id": "estadual", "code": code, "text": "OPINAR sobre tema escolar!",
+                 "positions": [{"stage": "EF"}], "evidence": [{"page": 12}],
+                 "associacao_bncc": {"codigo": code, "criterio": "texto_exato"}}
+        link, = code_relations([national], [state])
+        self.assertEqual(link["method"], "df-matching-vocabulary-wording")
+
+        state.update(code="LP01", code_aliases=[code + "DF"], text="Expressar opinião sobre assunto escolar.")
+        state["associacao_bncc"].update(criterio="equivalencia", justificativa="Mesma ação e tema.")
+        link, = code_relations([national], [state])
+        self.assertEqual(link["method"], "df-editorial-equivalence")
+        self.assertEqual(link["scope"], "Mesma ação e tema.")
+        self.assertEqual(link["origin"], "interpretacao_editorial")
+        self.assertEqual(link["members"][1]["item_id"], national["id"])
+        self.assertEqual(link["pedagogical_review_status"], "not_reviewed")
+        state["code_aliases"] = [code]
+        with self.assertRaisesRegex(ValueError, "código atribuído diverge"):
+            code_relations([national], [state])
+
     def test_vocabulary_keys_and_inferred_relations(self):
         with TemporaryDirectory() as tmp:
             inputs = Path(tmp)

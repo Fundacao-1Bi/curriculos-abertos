@@ -31,11 +31,13 @@ def summarize(items):
     return result
 
 
-def consolidate(state_dir, national_dir, infant_dir, updates_dir):
+def consolidate(state_dir, national_dir, infant_dir, updates_dir, *, associations_path=None):
     from simple_bncc import code_relations, load_bncc
     from simple_states import load_states
 
-    state_sources, states, coverage = load_states(state_dir, infant_dir, updates_dir)
+    state_sources, states, coverage = load_states(
+        state_dir, infant_dir, updates_dir, associations_path=associations_path
+    )
     national_sources, national = load_bncc(national_dir)
     relations = code_relations(national, states)
     summary = summarize(states)
@@ -64,12 +66,17 @@ def main():
     parser.add_argument("--national", type=Path, default=CATALOG / "br", help="Vocabulários nacionais por etapa.")
     parser.add_argument("--infantil", type=Path, default=CATALOG / "infantil", help="Catálogo estadual de Educação Infantil.")
     parser.add_argument("--updates", type=Path, help="Revisões de PDF por fonte. Para as entradas locais, usa data/catalogo/atualizacoes.")
+    parser.add_argument("--skip-df-associations", action="store_true",
+                        help="Dispensa o overlay do DF ao reconstruir uma base histórica.")
     args = parser.parse_args()
     updates = args.updates
     if updates is None and args.input.resolve() == (CATALOG / "estados").resolve():
         updates = CATALOG / "atualizacoes"
     if args.updates and not args.updates.is_dir():
         parser.error(f"Diretório de atualizações inexistente: {args.updates}")
+    associations_path = CATALOG / "associacoes-df.json"
+    if args.skip_df_associations or not associations_path.is_file():
+        associations_path = None
     # The shard writer and latest pointer must have a single writer per bundle directory.
     bundle_dir = ROOT / "data/bundles"
     bundle_dir.mkdir(parents=True, exist_ok=True)
@@ -77,7 +84,9 @@ def main():
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
         started = time.monotonic()
-        report = consolidate(args.input, args.national, args.infantil, updates)
+        report = consolidate(
+            args.input, args.national, args.infantil, updates, associations_path=associations_path
+        )
         report["segundos"] = round(time.monotonic() - started, 2)
         print(json.dumps(report, ensure_ascii=False, indent=2))
     finally:
