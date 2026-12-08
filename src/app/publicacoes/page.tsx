@@ -1,9 +1,16 @@
+import { isIndexableEdition } from '@/domain/seo';
+import { pageMetadata } from '@/shared/seo';
 import Link from 'next/link';
 import { listPublications } from '@/domain/service';
 import { Heading, date, format, rows, queryFrom, url, type SearchParams } from '@/components/view';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Edições do catálogo' };
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }) {
+  const query = await queryFrom(searchParams);
+  return pageMetadata('/publicacoes', 'Edições do catálogo',
+    'Consulte as edições publicadas de Currículos Abertos e confira o histórico, as fontes e os registros de cada edição.',
+    await isIndexableEdition(query.publication));
+}
 
 export default async function Publications({ searchParams }: { searchParams: SearchParams }) {
   const query = await queryFrom(searchParams);

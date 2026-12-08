@@ -1,3 +1,5 @@
+import { isIndexableSection } from '@/domain/seo';
+import { pageMetadata } from '@/shared/seo';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { coverage, listCurricula, listSources, searchLearnings } from '@/domain/service';
@@ -7,7 +9,18 @@ import { LearningCard, Publication, format, label, queryFrom, url, type SearchPa
 
 export const dynamic = 'force-dynamic';
 
-export default async function Uf({ params, searchParams }: { params: Promise<{ uf: string }>; searchParams: SearchParams }) {
+type UfPageProps = { params: Promise<{ uf: string }>; searchParams: SearchParams };
+
+export async function generateMetadata({ params, searchParams }: UfPageProps) {
+  const { uf } = await params;
+  if (!Object.hasOwn(UFS, uf)) notFound();
+  const name = UFS[uf as UF];
+  return pageMetadata('/ufs/' + uf, `Currículos de ${name}`,
+    `Consulte os referenciais curriculares de ${name}, com aprendizagens por etapa e links para as fontes oficiais.`,
+    await isIndexableSection(await queryFrom(searchParams)));
+}
+
+export default async function Uf({ params, searchParams }: UfPageProps) {
   const { uf } = await params;
   if (!Object.hasOwn(UFS, uf)) notFound();
   const name = UFS[uf as UF];

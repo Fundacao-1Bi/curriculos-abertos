@@ -1,3 +1,4 @@
+import { noIndex } from '@/shared/seo';
 import Link from 'next/link';
 import { listKindOptions } from '@/domain/filters';
 import { searchLearnings } from '@/domain/service';
@@ -13,7 +14,7 @@ import { StateLinks } from './state-links';
 import styles from './search.module.css';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Buscar aprendizagens' };
+export const metadata = { title: 'Buscar aprendizagens', robots: noIndex };
 
 async function searchRecords(query: Query) {
   const result = await searchLearnings(query);

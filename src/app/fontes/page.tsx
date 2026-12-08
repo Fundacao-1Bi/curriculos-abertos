@@ -1,3 +1,5 @@
+import { isIndexableSection } from '@/domain/seo';
+import { pageMetadata } from '@/shared/seo';
 import Link from 'next/link';
 import { SourceLinks, SourceProvenance } from '@/components/source-provenance';
 import { date, Heading, label, Pagination, queryFrom, string, url, type SearchParams } from '@/components/view';
@@ -6,7 +8,12 @@ import { UFS } from '@/shared/contracts';
 import { sourceFilterFormKey } from '@/shared/filter-form';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Fontes dos currículos' };
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }) {
+  const query = await queryFrom(searchParams);
+  return pageMetadata('/fontes', 'Fontes dos currículos',
+    'Consulte os documentos oficiais que fundamentam o catálogo da BNCC e dos currículos estaduais, com órgão emissor e edição.',
+    await isIndexableSection(query));
+}
 
 export default async function Sources({ searchParams }: { searchParams: SearchParams }) {
   const query = await queryFrom(searchParams);

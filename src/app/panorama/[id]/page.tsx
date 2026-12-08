@@ -1,3 +1,6 @@
+import { cache } from 'react';
+import { isIndexableSection } from '@/domain/seo';
+import { pageMetadata } from '@/shared/seo';
 import Link from 'next/link';
 import { panorama } from '@/domain/service';
 import { stateVersions, type LinkedState } from '@/domain/state-versions';
@@ -43,10 +46,28 @@ function VersionRecords({ state, publication }: { state: LinkedState; publicatio
   });
 }
 
-export default async function Panorama({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
+type PanoramaPageProps = { params: Promise<{ id: string }>; searchParams: SearchParams };
+
+const readPanorama = cache(async (id: string, searchParams: SearchParams) => {
+  const query = await queryFrom(searchParams);
+  const result = await found(panorama(id, panoramaPageQuery(query)));
+  return { query, result };
+});
+
+export async function generateMetadata({ params, searchParams }: PanoramaPageProps) {
   const id = canonicalParam((await params).id);
-  const query = panoramaPageQuery(await queryFrom(searchParams));
-  const result = await found(panorama(id, query));
+  const { query, result } = await readPanorama(id, searchParams);
+  const code = result.data.national_item.code;
+  const title = code ? `${code} nos currículos estaduais` : 'Referência da BNCC nos currículos estaduais';
+  return pageMetadata('/panorama/' + encodeURIComponent(id), title,
+    `Compare os registros relacionados a ${code || 'esta referência da BNCC'} nos currículos dos estados e do Distrito Federal.`,
+    await isIndexableSection(query));
+}
+
+export default async function Panorama({ params, searchParams }: PanoramaPageProps) {
+  const id = canonicalParam((await params).id);
+  const { query: filters, result } = await readPanorama(id, searchParams);
+  const query = panoramaPageQuery(filters);
   const { national_item: national, ufs } = result.data;
   const fixed = { ...query, publication: result.publication };
   const filtered = Object.keys(query).some(key => !['publication', 'page', 'limit'].includes(key));

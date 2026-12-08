@@ -1,3 +1,6 @@
+import { cache } from 'react';
+import { isIndexableEdition } from '@/domain/seo';
+import { descriptionExcerpt, pageMetadata } from '@/shared/seo';
 import Link from 'next/link';
 import { hasPendingPrintedCode, hasPendingOcrCode, learningCodeLabel } from '@/shared/learning-code';
 import { getLearning, listRelations, listSources } from '@/domain/service';
@@ -13,10 +16,29 @@ import { linkedLearnings } from '@/components/linked-learnings';
 
 export const dynamic = 'force-dynamic';
 
-export default async function LearningDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
+type LearningPageProps = { params: Promise<{ id: string }>; searchParams: SearchParams };
+
+const readLearning = cache((id: string, publication?: string) => found(getLearning(id, { publication })));
+
+export async function generateMetadata({ params, searchParams }: LearningPageProps) {
+  const id = canonicalParam((await params).id);
+  const { publication, relation_page } = await queryFrom(searchParams);
+  const [result, indexable] = await Promise.all([readLearning(id, publication), isIndexableEdition(publication)]);
+  const item = result.data;
+  const locality = item.uf === 'BR' ? 'BNCC' : UFS[item.uf];
+  const position = item.positions[0];
+  const subject = position?.component || position?.area;
+  const title = [item.code || label(item.kind), subject || (position && label(position.stage)), locality]
+    .filter(Boolean).join(' · ');
+  return pageMetadata('/aprendizagens/' + encodeURIComponent(id), title,
+    descriptionExcerpt(item.text) || `Consulte o registro curricular e sua fonte em ${locality}.`,
+    indexable && (!relation_page || String(relation_page) === '1'));
+}
+
+export default async function LearningDetail({ params, searchParams }: LearningPageProps) {
   const id = canonicalParam((await params).id);
   const query = await queryFrom(searchParams);
-  const result = await found(getLearning(id, query));
+  const result = await readLearning(id, query.publication);
   const item = result.data as Learning;
   const origin = learningTextOrigin(item);
   const pendingTranscription = item.publication_status === 'extracted_candidate'

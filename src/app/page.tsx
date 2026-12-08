@@ -1,9 +1,18 @@
+import { isIndexableEdition } from '@/domain/seo';
+import { pageMetadata } from '@/shared/seo';
 import Link from 'next/link';
 import { listUfs } from '@/domain/service';
 import { queryFrom, url, type SearchParams } from '@/components/view';
 import styles from './catalogue.module.css';
 
 export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }) {
+  const query = await queryFrom(searchParams);
+  return pageMetadata('/', 'Currículos Abertos | BNCC e currículos estaduais',
+    'Consulte a Base Nacional Comum Curricular (BNCC) e os currículos dos 26 estados e do Distrito Federal. Encontre habilidades por código, etapa ou disciplina.',
+    await isIndexableEdition(query.publication));
+}
 
 const regions = {
   Norte: ['AC', 'AP', 'AM', 'PA', 'RO', 'RR', 'TO'],

@@ -1,3 +1,4 @@
+import { noIndex } from '@/shared/seo';
 import Link from 'next/link';
 import { compare, listPublications, listCurricula } from '@/domain/service';
 import { comparisonColumnFilters } from '@/domain/comparison-filters';
@@ -9,7 +10,7 @@ import { CompareControls } from '@/components/compare-controls';
 import { linkedLearnings } from '@/components/linked-learnings';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Comparar currículos' };
+export const metadata = { title: 'Comparar currículos', robots: noIndex };
 
 export default async function Compare({ searchParams }: { searchParams: SearchParams }) {
   const query = await queryFrom(searchParams);

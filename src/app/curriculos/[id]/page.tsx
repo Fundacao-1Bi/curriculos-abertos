@@ -1,3 +1,6 @@
+import { cache } from 'react';
+import { isIndexableEdition } from '@/domain/seo';
+import { descriptionExcerpt, pageMetadata } from '@/shared/seo';
 import Link from 'next/link';
 import { HierarchyExplorer, type HierarchyNode } from '@/components/hierarchy';
 import { getCurriculum, getStructure, searchLearnings } from '@/domain/service';
@@ -7,10 +10,25 @@ import { UFS, type UF } from '@/shared/contracts';
 
 export const dynamic = 'force-dynamic';
 
-export default async function Curriculum({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: SearchParams }) {
+type CurriculumPageProps = { params: Promise<{ id: string }>; searchParams: SearchParams };
+
+const readCurriculum = cache((id: string, publication?: string) => found(getCurriculum(id, { publication })));
+
+export async function generateMetadata({ params, searchParams }: CurriculumPageProps) {
+  const id = canonicalParam((await params).id);
+  const { publication } = await queryFrom(searchParams);
+  const [result, indexable] = await Promise.all([readCurriculum(id, publication), isIndexableEdition(publication)]);
+  const curriculum = result.data;
+  const details = [curriculum.issuer, curriculum.edition].filter(Boolean).join(' · ');
+  return pageMetadata('/curriculos/' + encodeURIComponent(id), curriculum.title,
+    descriptionExcerpt(`Consulte ${curriculum.title}, com organização curricular, aprendizagens e fontes.${details ? ' ' + details : ''}`),
+    indexable);
+}
+
+export default async function Curriculum({ params, searchParams }: CurriculumPageProps) {
   const id = canonicalParam((await params).id);
   const query = await queryFrom(searchParams);
-  const curriculum = await found(getCurriculum(id, curriculumDetailQueries(query, id).identity));
+  const curriculum = await readCurriculum(id, query.publication);
   const c = row(curriculum.data);
   const fixed = { ...curriculumDetailQueries(query, id, curriculum.publication).scope, publication: curriculum.publication };
   const [structure, items] = await Promise.all([getStructure(id, fixed), searchLearnings({ ...fixed, limit: 10 })]);

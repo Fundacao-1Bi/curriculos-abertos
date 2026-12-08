@@ -1,10 +1,17 @@
+import { isIndexableSection } from '@/domain/seo';
+import { pageMetadata } from '@/shared/seo';
 import Link from 'next/link';
 import { listPublications } from '@/domain/service';
 import { Heading, Filters, queryFrom, url, type SearchParams } from '@/components/view';
 import { ExportButton } from '@/components/actions';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Baixar dados' };
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }) {
+  const query = await queryFrom(searchParams);
+  return pageMetadata('/downloads', 'Baixar dados',
+    'Baixe os dados curriculares da BNCC, dos estados e do Distrito Federal em formatos para análise e reutilização.',
+    await isIndexableSection(query));
+}
 
 export default async function Downloads({ searchParams }: { searchParams: SearchParams }) {
   const query = await queryFrom(searchParams);
