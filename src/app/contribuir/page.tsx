@@ -1,7 +1,15 @@
+import { noIndex, pageMetadata } from '@/shared/seo';
 import { Heading, queryFrom, type SearchParams } from '@/components/view';
 import { ContributionForm } from '@/components/actions';
 
-export const metadata = { title: 'Sugerir uma correção' };
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }) {
+  const params = await searchParams;
+  if (Object.keys(params).some(key => !key.startsWith('utm_') && key !== 'gclid')) {
+    return { title: 'Sugerir uma correção', robots: noIndex };
+  }
+  return pageMetadata('/contribuir', 'Sugerir uma correção',
+    'Envie uma correção sobre um currículo, uma habilidade ou uma fonte no catálogo Currículos Abertos.');
+}
 
 export default async function Contribute({ searchParams }: { searchParams: SearchParams }) {
   const query = await queryFrom(searchParams);

@@ -1,3 +1,5 @@
+import { isIndexableSection } from '@/domain/seo';
+import { pageMetadata } from '@/shared/seo';
 import Link from 'next/link';
 import { Suspense } from 'react';
 import { analysisItemCounts, analysisRelationCounts, boundedQuery, coverage, nationalMatrix, resolvePublication, searchLearnings } from '@/domain/service';
@@ -16,7 +18,12 @@ import {
 } from '@/components/view';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Dados do catálogo' };
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }) {
+  const query = await queryFrom(searchParams);
+  return pageMetadata('/analises', 'Dados do catálogo',
+    'Explore a cobertura dos currículos estaduais por etapa e disciplina e consulte os dados de correspondência com a BNCC.',
+    await isIndexableSection(query));
+}
 
 function ranked(rows: CountSeries['rows']) {
   return rows.sort((a, b) => b.count - a.count || a.label.localeCompare(b.label, 'pt-BR'));

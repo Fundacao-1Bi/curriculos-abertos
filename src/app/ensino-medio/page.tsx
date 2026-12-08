@@ -1,9 +1,16 @@
+import { isIndexableEdition } from '@/domain/seo';
+import { pageMetadata } from '@/shared/seo';
 import Link from 'next/link';
 import { listUfs } from '@/domain/service';
 import { Publication, format, queryFrom, url, type SearchParams } from '@/components/view';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Ensino Médio' };
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }) {
+  const query = await queryFrom(searchParams);
+  return pageMetadata('/ensino-medio', 'Currículos do Ensino Médio',
+    'Explore referências curriculares do Ensino Médio, áreas de conhecimento e fontes da Formação Geral Básica.',
+    await isIndexableEdition(query.publication));
+}
 
 export default async function EnsinoMedio({ searchParams }: { searchParams: SearchParams }) {
   const { publication } = await queryFrom(searchParams);

@@ -1,9 +1,16 @@
+import { isIndexableEdition } from '@/domain/seo';
+import { pageMetadata } from '@/shared/seo';
 import Link from 'next/link';
 import { openapi } from '@/mcp/openapi';
 import { Heading, queryFrom, row, rows, string, url, type SearchParams } from '@/components/view';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'Referência da API' };
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }) {
+  const query = await queryFrom(searchParams);
+  return pageMetadata('/desenvolvedores/openapi', 'Referência da API',
+    'Consulte os parâmetros, respostas e erros da API de Currículos Abertos.',
+    await isIndexableEdition(query.publication));
+}
 
 export default async function OpenApiReference({ searchParams }: { searchParams: SearchParams }) {
   const { publication } = await queryFrom(searchParams);

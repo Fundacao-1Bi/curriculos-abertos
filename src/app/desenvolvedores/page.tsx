@@ -1,9 +1,16 @@
+import { isIndexableEdition } from '@/domain/seo';
+import { pageMetadata } from '@/shared/seo';
 import Link from 'next/link';
 import { listPublications } from '@/domain/service';
 import { Heading, queryFrom, url, type SearchParams } from '@/components/view';
 
 export const dynamic = 'force-dynamic';
-export const metadata = { title: 'API e MCP' };
+export async function generateMetadata({ searchParams }: { searchParams: SearchParams }) {
+  const query = await queryFrom(searchParams);
+  return pageMetadata('/desenvolvedores', 'API e MCP',
+    'Acesse a documentação da API e do servidor MCP para integrar dados da BNCC e dos currículos estaduais.',
+    await isIndexableEdition(query.publication));
+}
 
 function configuredPublicUrl() {
   const parsed = new URL(process.env.PUBLIC_URL ?? 'http://localhost:3000');
