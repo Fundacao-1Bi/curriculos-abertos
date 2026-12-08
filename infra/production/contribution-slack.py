@@ -6,8 +6,12 @@ import os
 from pathlib import Path
 import subprocess
 import sys
+from time import monotonic
 
 SHARED = Path("/opt/curriculos/shared")
+BATCH_SIZE = 20
+# Leave room for the current delivery and database write before systemd's 120s timeout.
+RUN_BUDGET_SECONDS = 70
 CATEGORIES = {
     "error": "Erro em um registro",
     "source": "Sugestão de fonte",
@@ -17,12 +21,19 @@ PENDING = """
 SELECT json_build_object('id', n.contribution_id, 'kind', c.kind)
 FROM contribution_slack_notifications n
 JOIN contributions c ON c.id = n.contribution_id
-WHERE n.delivered_at IS NULL
-ORDER BY n.queued_at, n.contribution_id
-LIMIT 20;
+WHERE n.delivered_at IS NULL AND n.next_attempt_at <= statement_timestamp()
+ORDER BY n.next_attempt_at, n.queued_at, n.contribution_id
+LIMIT :batch_size;
 """
 MARK_DELIVERED = """
 UPDATE contribution_slack_notifications SET delivered_at = clock_timestamp()
+WHERE contribution_id = :'protocol'::uuid AND delivered_at IS NULL;
+"""
+SCHEDULE_RETRY = """
+UPDATE contribution_slack_notifications
+SET next_attempt_at = statement_timestamp()
+    + LEAST(30 * (1 << LEAST(failed_attempts, 6)), 1800) * interval '1 second',
+    failed_attempts = failed_attempts + 1
 WHERE contribution_id = :'protocol'::uuid AND delivered_at IS NULL;
 """
 
@@ -68,7 +79,9 @@ def deliver(message, relay):
         capture_output=True, check=True, text=True, timeout=32,
     )
     reply = json.loads(result.stdout)
-    log = base64.b64decode(reply.get("LogResult", "")).decode("utf-8", errors="replace")
+    if not isinstance(reply, dict) or not isinstance(reply.get("LogResult"), str):
+        raise RuntimeError("O relay não retornou um registro de entrega.")
+    log = base64.b64decode(reply["LogResult"], validate=True).decode("utf-8", errors="replace")
     # The existing relay catches errors, so a successful Lambda invocation alone
     # does not establish delivery. This line is emitted after Slack returns "ok".
     if reply.get("FunctionError") or reply.get("StatusCode") != 200 or not any(
@@ -81,16 +94,25 @@ def main():
     relay = os.environ["CONTRIBUTION_SLACK_RELAY"]
     admin_url = os.environ["CONTRIBUTION_SLACK_ADMIN_URL"]
     client = database_client()
-    for row in database_query(client, PENDING).splitlines():
-        contribution = json.loads(row)
-        protocol = contribution["id"]
-        try:
-            deliver(slack_message(contribution, admin_url), relay)
+    deadline = monotonic() + RUN_BUDGET_SECONDS
+    while monotonic() < deadline:
+        rows = database_query(client, PENDING, "-v", f"batch_size={BATCH_SIZE}").splitlines()
+        if not rows:
+            break
+        for row in rows:
+            if monotonic() >= deadline:
+                return 0
+            contribution = json.loads(row)
+            protocol = contribution["id"]
+            message = slack_message(contribution, admin_url)
+            try:
+                deliver(message, relay)
+            except (subprocess.SubprocessError, RuntimeError, ValueError) as error:
+                database_query(client, SCHEDULE_RETRY, "-v", f"protocol={protocol}")
+                print(f"Protocolo {protocol}: nova tentativa agendada ({error}).", file=sys.stderr)
+                continue
             database_query(client, MARK_DELIVERED, "-v", f"protocol={protocol}")
-        except (subprocess.SubprocessError, RuntimeError) as error:
-            print(f"Protocolo {protocol} continua pendente: {error}", file=sys.stderr)
-            return 1
-        print(f"Slack confirmou o protocolo {protocol}.", flush=True)
+            print(f"Slack confirmou o protocolo {protocol}.", flush=True)
     return 0
 
 

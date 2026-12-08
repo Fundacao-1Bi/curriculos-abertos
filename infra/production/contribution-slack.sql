@@ -9,9 +9,14 @@ CREATE TABLE IF NOT EXISTS contribution_slack_notifications (
     delivered_at timestamptz
 );
 
-CREATE INDEX IF NOT EXISTS contribution_slack_pending
-    ON contribution_slack_notifications (queued_at, contribution_id)
+ALTER TABLE contribution_slack_notifications
+    ADD COLUMN IF NOT EXISTS failed_attempts integer NOT NULL DEFAULT 0,
+    ADD COLUMN IF NOT EXISTS next_attempt_at timestamptz NOT NULL DEFAULT statement_timestamp();
+
+CREATE INDEX IF NOT EXISTS contribution_slack_due
+    ON contribution_slack_notifications (next_attempt_at, queued_at, contribution_id)
     WHERE delivered_at IS NULL;
+DROP INDEX IF EXISTS contribution_slack_pending;
 
 CREATE OR REPLACE FUNCTION queue_contribution_slack_notification()
 RETURNS trigger LANGUAGE plpgsql AS $$

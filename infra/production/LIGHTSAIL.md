@@ -25,7 +25,8 @@ Implante [o template dos alarmes](lightsail-alerts.yaml) com o nome real da inst
 ## Sugestões de correção no Slack
 
 A ativação enfileira cada nova sugestão na mesma transação que a salva no
-PostgreSQL. O timer tenta entregar as pendências a cada 30 segundos. A mensagem
+PostgreSQL. O timer consulta as pendências elegíveis 30 segundos após cada
+execução. A mensagem
 inclui categoria, protocolo e link do painel. A descrição e os links
 informados no formulário ficam no portal. Sugestões anteriores à ativação
 continuam disponíveis no painel.
@@ -44,7 +45,11 @@ e `systemctl enable --now curriculos-contribution-slack.timer`.
 
 Use `journalctl -u curriculos-contribution-slack.service` para conferir os
 protocolos confirmados e diagnosticar tentativas. O banco conserva pendências
-até o relay confirmar a aceitação pelo Slack. Uma interrupção entre essa
-confirmação e a gravação local pode repetir o aviso com o mesmo protocolo.
+até o relay confirmar a aceitação pelo Slack. Se um envio falhar, os demais
+continuam e o protocolo é reagendado com um intervalo que dobra a partir de
+30 segundos, limitado a 30 minutos. Em uma atualização, reaplique
+`contribution-slack.sql` antes de substituir o script de envio. Uma
+interrupção entre a confirmação e a gravação local pode repetir o aviso com o
+mesmo protocolo.
 Durante uma migração de host, pare o timer na origem antes do backup final e
 ative-o no destino após restaurar o banco e assumir as escritas.
