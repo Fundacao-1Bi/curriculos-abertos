@@ -11,9 +11,11 @@ from pathlib import Path
 if __package__:
     from .documentary_roles import LEARNING_KINDS
     from .simple_bncc import normalize_text
+    from .simple_ei_evidence import EIEvidence
 else:
     from documentary_roles import LEARNING_KINDS
     from simple_bncc import normalize_text
+    from simple_ei_evidence import EIEvidence
 
 UFS = "AC AL AM AP BA CE DF ES GO MA MG MS MT PA PB PE PI PR RJ RN RO RR RS SC SE SP TO".split()
 REVISION = "catalogo-estadual-v1"
@@ -70,6 +72,19 @@ def _apply_text_revisions(filename, rows, catalog, revisions):
         if row["origem_texto"] not in ("curriculo", None) or not row["paginas_pdf"] or "evidencias" in row:
             raise ValueError(f"{item_id}: revisão exige texto do currículo vinculado à página física")
         corrected = {**row, "texto": change["texto"], "origem_texto": "curriculo"}
+        if "classificacao" in change:
+            classification = change["classificacao"]
+            if (row.get("tipo", "habilidade") != "habilidade"
+                    or classification["tipo"] != "desdobramento"
+                    or not set(row["paginas_pdf"]).issubset(classification["paginas_pdf"])
+                    or any(proof.get("artifact_sha256") != source["sha256"]
+                           for proof in classification["evidencias"])):
+                raise ValueError(f"{item_id}: classificação documental inconsistente")
+            corrected.update(tipo="desdobramento", posicoes=classification["posicoes"],
+                             paginas_pdf=classification["paginas_pdf"],
+                             evidencias=classification["evidencias"],
+                             source_context=classification["source_context"],
+                             origem_codigo="documentary_reference")
         additions = []
         for record in change.get("novas", []):
             if len(row["paginas_pdf"]) != 1:
@@ -227,6 +242,60 @@ def _positions(row, stage):
     return positions
 
 
+def _complete_positions(item, original, change, evidence, source_hash):
+    item_id = item["id"]
+    if _row_sha256(original) != change["sha256_antes"]:
+        raise ValueError(f"{item_id}: registro diverge da revisão de posição")
+    proofs = [evidence[key] for key in change["evidencias"]]
+    if not proofs or any(
+        proof["fonte_id"] != item["source_id"] or proof["sha256_fonte"] != source_hash
+        for proof in proofs
+    ):
+        raise ValueError(f"{item_id}: fonte diverge da revisão de posição")
+    if not item["paginas_pdf"]:
+        raise ValueError(f"{item_id}: revisão de posição exige página física")
+    if "posicoes" in change:
+        reviewed_positions = _positions({**original, "posicoes": change["posicoes"]},
+                                        item["positions"][0]["stage"])
+        fields = ("component", "years", "age_group", "area")
+        for reviewed in reviewed_positions:
+            locator = reviewed.get("position_evidence", {})
+            if locator.get("source_id") != item["source_id"] or type(locator.get("page")) is not int or locator["page"] < 1:
+                raise ValueError(f"{item_id}: posição revisada exige cabeçalho documental")
+        if original.get("posicoes") or any(
+            not any(all(not previous.get(field) or previous[field] == revised.get(field)
+                        for field in fields) for revised in reviewed_positions)
+            for previous in item["positions"]
+        ):
+            raise ValueError(f"{item_id}: revisão substituiria uma posição existente")
+        item["positions"] = reviewed_positions
+        item["revisao_posicao"] = proofs
+        return
+    fields = change["campos"]
+    if not fields or fields.keys() - {"component", "years", "age_group", "area"}:
+        raise ValueError(f"{item_id}: campo de posição inválido")
+    positions = item["positions"]
+    for key, value in fields.items():
+        if any(position.get(key) for position in positions):
+            raise ValueError(f"{item_id}: revisão substituiria uma posição existente ({key})")
+        if key == "years":
+            _numbers(value, f"{item_id}.positions.years", 12)
+            if not value:
+                raise ValueError(f"{item_id}: anos vazios na revisão")
+        else:
+            _required_text(value, f"{item_id}.positions.{key}")
+    components = fields.get("component", "").split(" / ")
+    updated = [{**position, **fields} for position in positions]
+    if "component" in fields:
+        updated = [{**position, "component": component}
+                   for position in updated for component in components]
+    for position in updated:
+        if "years" in fields and not position.get("year_label"):
+            position["year_label"] = " / ".join(f"{year}º ano" for year in fields["years"])
+    item["positions"] = updated
+    item["revisao_posicao"] = proofs
+
+
 def _evidence(row, source_id, filename, excerpt):
     pages = row["paginas_pdf"] or []
     if "evidencias" in row:
@@ -266,7 +335,8 @@ def _convert(row, uf, stage, filename, source_id):
     if code is not None:
         _required_text(code, f"{item_id}.codigo")
     kind = row.get("tipo", "objetivo_aprendizagem" if stage == "EI" else "habilidade")
-    supported = ("objetivo_aprendizagem", "direito_aprendizagem") if stage == "EI" else LEARNING_KINDS
+    supported = (("objetivo_aprendizagem", "direito_aprendizagem", "aprendizagem_especifica") if stage == "EI"
+                 else LEARNING_KINDS | {"desdobramento"})
     if not isinstance(kind, str) or kind not in supported:
         raise ValueError(f"{item_id}: tipo de registro {stage} inválido")
     pages, years, subject = row["paginas_pdf"], row["anos"], row["componente"]
@@ -310,18 +380,23 @@ def _convert(row, uf, stage, filename, source_id):
     if origin != "curriculo" and row["fonte_id"]:
         excerpt = f"Registro {item_id}" + (f" · {code}" if code else "")
     evidence = _evidence(row, source_id, filename, excerpt)
+    parent_id = None
+    if kind == "aprendizagem_especifica" and stage == "EI":
+        parent_id = _required_text(row.get("source_context", {}).get("objetivo_associado_id"),
+                                   f"{item_id}.source_context.objetivo_associado_id")
     result = {key: value for key, value in row.items() if key not in {"id", "codigo", "texto"}}
     result.update(id=item_id, code=code, text=text, normalized_text=normalize_text(text),
                   source_id=source_id, curriculum_id=source_id, uf=uf,
                   kind=kind,
-                  editorial_note=" ".join(notes) or None, parent_id=None, evidence=evidence, positions=positions,
+                  editorial_note=" ".join(notes) or None, parent_id=parent_id, evidence=evidence, positions=positions,
                   extraction_revision=REVISION, extraction_status="pending_documentary_review",
                   code_origin=code_origin)
     return result
 
 
 def load_states(input_dir: Path, infantil_dir: Path | None = None, updates_dir: Path | None = None,
-                *, associations_path: Path | None = None) -> tuple[list[dict], list[dict], list[dict]]:
+                *, associations_path: Path | None = None, positions_path: Path | None = None
+                ) -> tuple[list[dict], list[dict], list[dict]]:
     """Load catalogue partitions, PDF and text revisions, and optional DF associations."""
     catalog = {}
     _load_sources(input_dir, catalog)
@@ -338,6 +413,16 @@ def load_states(input_dir: Path, infantil_dir: Path | None = None, updates_dir: 
         associations, _ = _read(associations_path)
         if associations.get("versao_schema") != 1:
             raise ValueError(f"{associations_path.name}: versão não reconhecida")
+    position_reviews = {"particoes": {}, "evidencias": {}}
+    if positions_path is not None:
+        position_reviews, _ = _read(positions_path)
+        if position_reviews.get("versao_schema") != 1:
+            raise ValueError(f"{positions_path.name}: versão não reconhecida")
+    ei_evidence = None
+    if infantil_dir is not None:
+        evidence_path = infantil_dir / "evidencias-historicas.json"
+        if evidence_path.is_file():
+            ei_evidence = EIEvidence(evidence_path)
     sources, items, coverage, ids = {}, [], [], set()
     by_source = defaultdict(lambda: defaultdict(set))
     for uf in UFS:
@@ -361,11 +446,15 @@ def load_states(input_dir: Path, infantil_dir: Path | None = None, updates_dir: 
                 else:
                     from simple_pdf import apply_updates
                 rows = apply_updates(uf, stage, rows, catalog, updates_dir)
+            position_changes = position_reviews["particoes"].pop(filename, {})
+            originals = {row["id"]: row for row in rows if row["id"] in position_changes}
             if stage != "EI":
                 rows = _apply_text_revisions(filename, rows, catalog, revisions)
             if uf == "DF":
                 rows = _apply_df_associations(filename, rows, catalog, associations)
             if not rows:
+                if position_changes:
+                    raise ValueError(f"{filename}: revisão de posição em partição vazia")
                 if stage == "EI":
                     continue
                 raise ValueError(f"Partição obrigatória vazia: {filename}")
@@ -388,6 +477,11 @@ def load_states(input_dir: Path, infantil_dir: Path | None = None, updates_dir: 
                 if sources[source_id]["uf"] != uf:
                     raise ValueError(f"Fonte {source_id} referenciada por mais de uma UF")
                 item = _convert(row, uf, stage, filename, source_id)
+                if change := position_changes.pop(item["id"], None):
+                    _complete_positions(item, originals.get(item["id"], row), change,
+                                        position_reviews["evidencias"], sources[source_id]["sha256"])
+                if stage == "EI" and ei_evidence is not None:
+                    ei_evidence.apply(item, sources[source_id]["sha256"])
                 if item["id"] in ids:
                     raise ValueError(f"ID de aprendizagem duplicado: {item['id']}")
                 ids.add(item["id"])
@@ -399,6 +493,8 @@ def load_states(input_dir: Path, infantil_dir: Path | None = None, updates_dir: 
                 missing_page += not row["paginas_pdf"]
                 missing_year += not any(p.get("years") for p in item["positions"])
                 missing_component += not any(p.get("component") for p in item["positions"])
+            if position_changes:
+                raise ValueError(f"{filename}: registros ausentes na revisão de posição")
             coverage.append({"uf": uf, "stage": stage, "component": None, "item_count": len(rows),
                              "source_ids": sorted(source_ids), "items_without_primary_source": missing_source,
                              "items_without_pdf_page": missing_page, "items_without_year": missing_year,
@@ -409,6 +505,17 @@ def load_states(input_dir: Path, infantil_dir: Path | None = None, updates_dir: 
         raise ValueError(f"Partições sem aplicação na revisão de texto: {', '.join(revisions['particoes'])}")
     if associations["particoes"]:
         raise ValueError(f"Partições sem aplicação na associação à BNCC: {', '.join(associations['particoes'])}")
+    if position_reviews["particoes"]:
+        raise ValueError("Partições sem aplicação na revisão de posição")
+    if ei_evidence is not None:
+        ei_evidence.assert_complete()
+    by_id = {item["id"]: item for item in items}
+    for item in items:
+        if item["parent_id"] is not None:
+            parent = by_id.get(item["parent_id"])
+            if (not parent or parent["kind"] != "objetivo_aprendizagem"
+                    or parent["source_id"] != item["source_id"] or parent["positions"][0]["stage"] != "EI"):
+                raise ValueError(f"{item['id']}: objetivo de aprendizagem de origem incompatível")
     for source in sources.values():
         stages = by_source[source["id"]]
         source["stages"] = sorted(stages)

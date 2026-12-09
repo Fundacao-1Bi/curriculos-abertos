@@ -31,12 +31,14 @@ def summarize(items):
     return result
 
 
-def consolidate(state_dir, national_dir, infant_dir, updates_dir, *, associations_path=None):
+def consolidate(state_dir, national_dir, infant_dir, updates_dir, *, associations_path=None,
+                positions_path=None, advertise=True):
     from simple_bncc import code_relations, load_bncc
     from simple_states import load_states
 
     state_sources, states, coverage = load_states(
-        state_dir, infant_dir, updates_dir, associations_path=associations_path
+        state_dir, infant_dir, updates_dir, associations_path=associations_path,
+        positions_path=positions_path,
     )
     national_sources, national = load_bncc(national_dir)
     relations = code_relations(national, states)
@@ -54,7 +56,9 @@ def consolidate(state_dir, national_dir, infant_dir, updates_dir, *, association
         "changelog": [{"type": "catalogue_consolidation",
                        "description": "Consolidação dos registros estaduais com o vocabulário nacional e vínculos por código."}],
     }
-    manifest, _, _, pointer = write_publication(ROOT, metadata, states + national, relations)
+    manifest, _, _, pointer = write_publication(
+        ROOT, metadata, states + national, relations, advertise=advertise
+    )
     return {"publicacao": manifest["id"], "arquivo": pointer["path"], "estaduais": summary,
             "registros_nacionais": len(national), "relacoes": len(relations),
             "bytes_comprimidos": pointer["total_compressed_bytes"]}
@@ -68,6 +72,8 @@ def main():
     parser.add_argument("--updates", type=Path, help="Revisões de PDF por fonte. Para as entradas locais, usa data/catalogo/atualizacoes.")
     parser.add_argument("--skip-df-associations", action="store_true",
                         help="Dispensa o overlay do DF ao reconstruir uma base histórica.")
+    parser.add_argument("--private", action="store_true",
+                        help="Gera e verifica a edição sem atualizar data/bundles/latest.json.")
     args = parser.parse_args()
     updates = args.updates
     if updates is None and args.input.resolve() == (CATALOG / "estados").resolve():
@@ -77,6 +83,9 @@ def main():
     associations_path = CATALOG / "associacoes-df.json"
     if args.skip_df_associations or not associations_path.is_file():
         associations_path = None
+    positions_path = args.input.resolve().parent / "revisoes-posicao.json"
+    if not positions_path.is_file():
+        positions_path = None
     # The shard writer and latest pointer must have a single writer per bundle directory.
     bundle_dir = ROOT / "data/bundles"
     bundle_dir.mkdir(parents=True, exist_ok=True)
@@ -85,7 +94,8 @@ def main():
         fcntl.flock(fd, fcntl.LOCK_EX)
         started = time.monotonic()
         report = consolidate(
-            args.input, args.national, args.infantil, updates, associations_path=associations_path
+            args.input, args.national, args.infantil, updates, associations_path=associations_path,
+            positions_path=positions_path, advertise=not args.private,
         )
         report["segundos"] = round(time.monotonic() - started, 2)
         print(json.dumps(report, ensure_ascii=False, indent=2))

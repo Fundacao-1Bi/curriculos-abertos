@@ -51,7 +51,7 @@ Em 1º de dezembro, a revisão dos arquivos de entrada identificou o componente 
 
 Em 3 de dezembro, a comparação entre os enunciados estaduais e a BNCC nacional em EF e EM motivou uma revisão de 41 textos e a recuperação de 26 ocorrências. O arquivo `revisoes-texto.json` acompanha as entradas estaduais. A consolidação verifica o hash do registro original e da edição da fonte antes de aplicar cada alteração. [Método, contagens e fontes conferidas](evidence/auditoria-enunciados-bncc-20261203.md)
 
-Na EI do Rio de Janeiro, as páginas físicas 35 a 110 do referencial apresentam seis direitos em cada um dos cinco campos de experiência e remetem à BNCC para as faixas etárias. No Acre, 291 capacidades ainda preservam separações tipográficas de linha do PDF. No Maranhão e no Acre, os quadros integrais de Educação Digital aprovados pelos conselhos seguem pendentes de aquisição. No caderno maranhense de Ensino Médio, as buscas tampouco localizaram as grafias `EM13CHS405` e `EM13CH101`.
+Na EI do Rio de Janeiro, as páginas físicas 35 a 110 do referencial apresentam seis direitos em cada um dos cinco campos de experiência e remetem à BNCC para as faixas etárias. No Acre, 291 capacidades ainda preservam separações tipográficas de linha do PDF. Nessa rodada, a aquisição dos quadros integrais de Educação Digital do Maranhão e do Acre ficou pendente. No caderno maranhense de Ensino Médio, as buscas tampouco localizaram as grafias `EM13CHS405` e `EM13CH101`.
 
 ## Associações à BNCC no Distrito Federal
 
@@ -60,6 +60,23 @@ O catálogo atribui o código nacional quando os enunciados coincidem após norm
 A rodada de dezembro de 2026 incorporou 53 coincidências e 58 equivalências na Educação Infantil, 225 e 184 no Ensino Fundamental, e 2 e 32 no Ensino Médio. A busca por similaridade priorizou candidatos, e a análise comparou ação, conteúdo e condições de aprendizagem. A cobertura de paráfrases é parcial, e as equivalências aguardam revisão pedagógica humana.
 
 O [registro das associações do DF](../data/catalogo/associacoes-df.json) guarda o identificador, a referência nacional, os hashes de conferência e a justificativa de cada equivalência. A consolidação aplica o registro às entradas do DF e interrompe em caso de divergência.
+
+## Revisão nacional de dezembro de 2026
+
+A revisão toma como referência a edição publicada em 8 de dezembro, `ca-2c6f150778708bcfbc05`. A cobertura da revisão compreende as três etapas em todas as UFs. Os dados de origem, a revisão de enunciados e as 554 associações do Distrito Federal entram antes dos novos metadados de posição.
+
+A candidata `ca-9d67b8b14a905967d647` incorpora 1.896 ocorrências estaduais. Entre as fontes recuperadas está o documento de Educação Digital e Midiática do Maranhão publicado pela SEDUC em 3 de dezembro. [Balanço da revisão e pendências](evidence/catalogo-revisao-20261209.md)
+
+`data/catalogo/revisoes-posicao.json` fixa o hash do registro de entrada, a edição do PDF e os cabeçalhos ou as células que sustentam cada complemento. O carregador preenche as posições usadas nos filtros do catálogo. Em tabelas com várias ocorrências legítimas, as combinações de componente, ano e período são registradas na própria posição. Os seguintes usos têm tratamentos diferentes:
+
+- A área de conhecimento fica no campo `area`. Quando a fonte só traz a área, o componente pode continuar vazio.
+- O ano ou faixa estadual segue a posição no organizador da UF. O código nacional pode identificar uma habilidade destinada a um bloco de anos.
+- Os direitos gerais da Educação Infantil podem se aplicar a todas as faixas e campos de experiência.
+- A origem das relações inferidas continua identificada na edição, com revisão pedagógica pendente.
+
+O arquivo `data/catalogo/br/metadados-bncc.json` fixa as tabelas licenciadas da BNCC e identifica as páginas nas duas fontes nacionais. Os objetivos da EI recebem a faixa e o intervalo em meses da BNCC. As áreas do EF seguem a estrutura nacional. O anexo de Computação traz a grafia `EF05CO011` na página física 36. A busca pelo código é preservada onde ele está impresso, e o vínculo à chave nacional `EF05CO11` exige etapa, componente e redação compatíveis.
+
+Para preparar e verificar uma edição privada com os dados atuais, execute `sh scripts/data-ingest.sh --private`. O comando grava o manifesto e as partes imutáveis. O comando `python3 scripts/auditar-consolidacao-catalogo.py BASE.manifest.json CANDIDATA.manifest.json` confere a preservação de registros e vínculos e mede a cobertura por UF e etapa.
 
 ## Atualização por PDF
 

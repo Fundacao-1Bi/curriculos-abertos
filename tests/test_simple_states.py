@@ -37,6 +37,56 @@ class SimpleStatesTest(unittest.TestCase):
     def set_rows(self, uf, stage, rows):
         write(self.root / f"bnccs-{uf.lower()}-{stage.lower()}.json", partition(uf, stage, rows))
 
+    def test_position_review_preserves_raw_record_and_requires_pinned_input(self):
+        original = row("PB", "EM", componente=None, anos=None)
+        self.set_rows("PB", "EM", [original])
+        path = self.root / "revisoes-posicao.json"
+        proof = {"fonte_id": "pb", "sha256_fonte": next(
+            source["sha256"] for source in self.sources if source["id"] == "pb"
+        ), "paginas_pdf": [3]}
+        change = {"sha256_antes": _row_sha256(original), "evidencias": ["quadro"],
+                  "campos": {"area": "Matemática e suas Tecnologias", "years": [2]}}
+        reviews = {"versao_schema": 1, "evidencias": {"quadro": proof},
+                   "particoes": {"bnccs-pb-em.json": {original["id"]: change}}}
+        write(path, reviews)
+        _, items, coverage = load_states(self.root, positions_path=path)
+        changed = next(item for item in items if item["id"] == original["id"])
+        scope = next(scope for scope in coverage if (scope["uf"], scope["stage"]) == ("PB", "EM"))
+        self.assertIsNone(changed["anos"])
+        self.assertIsNone(changed["positions"][0]["component"])
+        self.assertEqual([2], changed["positions"][0]["years"])
+        self.assertEqual("Matemática e suas Tecnologias", changed["positions"][0]["area"])
+        self.assertEqual([proof], changed["revisao_posicao"])
+        self.assertEqual(0, scope["items_without_year"])
+        self.assertEqual(1, scope["items_without_component"])
+        self.set_rows("PB", "EM", [dict(original, texto="Texto de outra edição.")])
+        with self.assertRaisesRegex(ValueError, "registro diverge"):
+            load_states(self.root, positions_path=path)
+
+    def test_documents_a_desdobramento_without_losing_an_existing_occurrence(self):
+        original = row("PB", "EM", componente=None, anos=None, paginas_pdf=[3])
+        self.set_rows("PB", "EM", [original])
+        source_hash = next(source["sha256"] for source in self.sources if source["id"] == "pb")
+        classification = {
+            "tipo": "desdobramento", "paginas_pdf": [3, 4],
+            "posicoes": [{"stage": "EM", "area": "Matemática e suas Tecnologias", "component": None}],
+            "source_context": {"section": "Orientações"},
+            "evidencias": [{"source_id": "pb", "page": page, "excerpt": "Orientação de ensino.",
+                            "artifact_sha256": source_hash} for page in (3, 4)],
+        }
+        write(self.root / "revisoes-texto.json", {
+            "versao_schema": 1, "fontes": {"pb": source_hash}, "particoes": {
+                "bnccs-pb-em.json": {original["id"]: {"sha256_antes": _row_sha256(original),
+                                                    "texto": original["texto"], "classificacao": classification}}
+            },
+        })
+        revised = next(item for item in load_states(self.root)[1] if item["id"] == original["id"])
+        self.assertEqual(original["codigo"], revised["code"])
+        self.assertEqual(original["texto"], revised["text"])
+        self.assertEqual("desdobramento", revised["kind"])
+        self.assertEqual("documentary_reference", revised["code_origin"])
+        self.assertEqual([3, 4], [proof["page"] for proof in revised["evidence"]])
+
     def test_preserves_occurrences_metadata_and_component_filters(self):
         self.set_rows("AC", "EF", [row("AC", "EF"), row("AC", "EF", id="ac-ef-000002", anos=None,
                                                        componente=None, origem_texto="bncc", paginas_pdf=[])])
