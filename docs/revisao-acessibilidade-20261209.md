@@ -4,7 +4,7 @@ Em 9 de dezembro de 2026, a barreira mais evidente no portal publicado estava na
 
 ## Linguagem dos links e das instruções
 
-Na página de São Paulo, a edição publicada exibia **“Ver 3 fontes”**. “Ver” é uma palavra de uso cotidiano. A WCAG pede que o propósito do link possa ser entendido pelo nome ou pelo contexto associado e que as instruções possam ser seguidas por pessoas que não percebem uma pista visual. Para este destino, adotamos **“Consultar 3 fontes (São Paulo)”**. O nome continua fazendo sentido quando um leitor de tela reúne os links da página em uma lista. O catálogo ajusta a quantidade, usa o singular para uma fonte e informa quando a edição ainda não tem fontes. [Propósito do link](https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html) · [Características sensoriais](https://www.w3.org/WAI/WCAG22/Understanding/sensory-characteristics.html)
+Nos links e botões do portal, usamos verbos que descrevem a ação, como consultar uma fonte, abrir um documento ou baixar um arquivo. Na página de São Paulo, o link passou a indicar o destino e a quantidade: **“Consultar 3 fontes (São Paulo)”**. O nome continua fazendo sentido quando um leitor de tela reúne os links da página em uma lista. O catálogo ajusta a quantidade, usa o singular para uma fonte e informa quando a edição ainda não tem fontes. [Propósito do link](https://www.w3.org/WAI/WCAG22/Understanding/link-purpose-in-context.html) · [Características sensoriais](https://www.w3.org/WAI/WCAG22/Understanding/sensory-characteristics.html)
 
 | Situação | Redação ou comportamento adotado |
 | --- | --- |
