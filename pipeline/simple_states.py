@@ -145,7 +145,9 @@ def _load_sources(directory, catalog):
         ids.add(source_id)
         if source_id in catalog and catalog[source_id]["sha256"] != source["sha256"]:
             raise ValueError(f"Edições incompatíveis da fonte {source_id}")
-        catalog.setdefault(source_id, source)
+        entry = catalog.setdefault(source_id, source)
+        if not entry.get("emissor") and source.get("emissor"):
+            entry["emissor"] = source["emissor"]
 
 
 def _source(entry, uf, technical=False):
