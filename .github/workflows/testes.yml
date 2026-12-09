@@ -1,0 +1,46 @@
+name: Testes do portal
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  suite:
+    name: Suíte integral com PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.23.4'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Instalar dependências do portal e do pipeline
+        run: |
+          npm ci --no-audit --no-fund
+          python3 -m venv var/venv-pipeline
+          var/venv-pipeline/bin/pip install -r pipeline/requirements.txt
+
+      - name: Verificar tipos e preparar o PostgreSQL do runner
+        run: |
+          npm run typecheck
+          export POSTGRES_PASSWORD="$(openssl rand -hex 32)"
+          export BETTER_AUTH_SECRET="$(openssl rand -hex 32)"
+          docker compose -p "portal-ci-${GITHUB_RUN_ID}" up -d --wait db
+          python3 scripts/ops-resource-inventory.py
+
+      - name: Testar recibos com as permissões do usuário do runner
+        run: |
+          var/venv-pipeline/bin/python -m unittest discover -s pipeline/tests -p test_receipt_claim.py
+          var/venv-pipeline/bin/python -m unittest discover -s pipeline/tests -p test_qa_receipt_snapshot.py
+
+      # O executor confere processos e arquivos abertos no host e cria o próprio banco isolado.
+      - name: Executar testes do projeto
+        run: sudo env PATH="$PATH" npm test

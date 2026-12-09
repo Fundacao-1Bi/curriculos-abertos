@@ -274,6 +274,13 @@ test('documented age months intersect inclusive headers without inferring macro 
 });
 
 
+async function importPublishedFilterFixture(edition:Bundle) {
+ await importBundle(edition,{makeDefault:false});
+ const client=await pool.connect();
+ try{await client.query('BEGIN');await publishVisibility(client,edition.id,{id:'test-runner',actor_type:'automated',reason:'Publicação isolada para teste de filtro'});await client.query('COMMIT');}
+ catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+}
+
 test('age group opt-in includes only unknown labels and respects source stage', {skip:!allowed},async()=>{
  const positioned=(id:string,group:string|null,label:string|null,stage:'EI'|'EF'='EI'):Learning=>({...item(id,'SP','AGE-GROUP-'+id,null,'TEST FIXTURE — grupo '+id),positions:[{stage,component:null,area:null,years:null,year_label:null,age_group:group,age_label:label,period:null}]});
  const match=positioned('age-group-match','BEBÊS',null),labelMatch=positioned('age-label-match',null,'Bebês'),unknown=positioned('age-group-unknown',null,null),mismatch=positioned('age-group-other','CRIANÇAS PEQUENAS',null),wrongStage=positioned('age-group-wrong-stage',null,null,'EF');
@@ -282,7 +289,7 @@ test('age group opt-in includes only unknown labels and respects source stage', 
  // The differing stage is tested by a second source with that stage so bundle validation remains valid.
  const efSource={...bundle.sources.find(source=>source.uf==='SP')!,id:'test-age-group-ef',stages:['EF'] as ('EI'|'EF')[]};
  edition.sources.push(efSource);const efItem={...wrongStage,source_id:efSource.id,curriculum_id:efSource.id,evidence:wrongStage.evidence.map(e=>({...e,source_id:efSource.id}))};edition.items.push(efItem,{...efItem,id:'age-group-empty-wrong-stage',positions:[]});
- await importBundle(edition,{makeDefault:false});
+ await importPublishedFilterFixture(edition);
  const q={publication:edition.id,uf:'SP',stage:'EI',age_group:'bebes'};
  assert.deepEqual(new Set((await searchLearnings(q)).data.map(row=>row.id)),new Set([match.id,labelMatch.id]));
  assert.deepEqual(new Set((await searchLearnings({...q,include_unknown_positions:true})).data.map(row=>row.id)),new Set([match.id,labelMatch.id,unknown.id,empty.id]));
@@ -295,10 +302,7 @@ test('year filter includes empty years only when unknown positions are requested
   item('year-match','SP','TEST-MATCH',[7],'Ano documentado.'),
   item('year-other','SP','TEST-OTHER',[8],'Outro ano documentado.'),
  ],relations:[],coverage:[]};
- await importBundle(local,{makeDefault:false});
- const client=await pool.connect();
- try{await client.query('BEGIN');await publishVisibility(client,local.id,{id:'test-runner',actor_type:'automated',reason:'Publicação isolada para teste de filtro'});await client.query('COMMIT');}
- catch(error){await client.query('ROLLBACK');throw error;}finally{client.release();}
+ await importPublishedFilterFixture(local);
  const q={publication:local.id,uf:'SP',stage:'EF',year:'7'};
  assert.deepEqual((await searchLearnings(q)).data.map(row=>row.id),['year-match']);
  assert.deepEqual(new Set((await searchLearnings({...q,include_unknown_positions:true})).data.map(row=>row.id)),new Set(['year-empty','year-null','year-match']));

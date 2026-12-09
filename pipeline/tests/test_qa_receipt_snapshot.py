@@ -44,6 +44,17 @@ class SnapshotTest(unittest.TestCase):
   self.assertEqual(selected[0]['path'],f'var/jobs/{self.run}/receipt-workspace/data/bundles/{self.pub}.manifest.json')
   self.assertEqual(selected[0]['sha256'],hashlib.sha256(b'child').hexdigest())
   self.assertEqual(parent_file.read_bytes(),b'parent')
+ def test_interrupted_directory_reservation_must_be_planned_and_empty(self):
+  self.setup_child_intent()
+  intent=json.loads((self.run_dir/'intent.json').read_text())
+  template=self.root/intent['template_path'];template.mkdir(mode=0o700)
+  staged=template/'reservation';staged.mkdir(mode=0o700)
+  with self.assertRaises(module.SnapshotError):module.snapshot(self.req)
+  intent['reservation_path']=intent['template_path']+'/reservation';self.private('intent.json',intent)
+  outputs=module.snapshot(self.req)
+  self.assertEqual([r['ino'] for r in outputs if r['path']==intent['reservation_path']],[str(staged.stat().st_ino)])
+  (staged/'unexpected').touch()
+  with self.assertRaises(module.SnapshotError):module.snapshot(self.req)
  def test_child_intent_refuses_unregistered_or_replaced_root(self):
   workspace,_,row=self.setup_child_intent()
   self.req['workspaces']=[]

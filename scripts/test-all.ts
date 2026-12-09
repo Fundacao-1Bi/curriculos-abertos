@@ -98,7 +98,7 @@ await withQaRun({kind:'tests',purpose:'Run the complete test suite in one owned,
    const logs=createdContainer?await run('docker',['logs','--tail','60',containerId!],process.env,true).catch(error=>`Unable to read disposable PostgreSQL logs: ${safe((error as Error).message)}`):'';
    throw Error(`Disposable PostgreSQL failed readiness. Last attempt: ${lastReadinessError}${logs?`\nContainer logs:\n${safe(logs)}`:''}`);
   }
-  const files=(await readdir('tests')).filter(n=>n.endsWith('.test.ts')).sort().map(n=>'tests/'+n);
+  const files=(await readdir('tests')).filter(n=>/\.test\.tsx?$/.test(n)).sort().map(n=>'tests/'+n);
   if(!files.length)throw Error('No test files found.');report.files=files.length;report.database_runtime=databaseRuntime;report.node_runtime=process.version;
   console.log(JSON.stringify({event:'test_database_ready',mode:report.mode,container:createdContainer?container:undefined,database,database_runtime:databaseRuntime,node_runtime:process.version,files:files.length,fixture_policy:report.fixture_policy}));
   // This child runs the tests only; it cannot acquire a second executor lease.

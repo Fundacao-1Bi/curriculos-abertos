@@ -1,19 +1,27 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
 import {join} from 'node:path';
-import {DF_BASE,DF_BINDING,DF_DRAFT,DF_PLAN,validateDfControls,assertDfMaterializationMatchesPlan,validateDfCopyInventory} from '../scripts/qa-reviewed-df-plan';
+import {DF_BASE_SHA,DF_PDF,DF_PDF_SHA,validateDfControls,assertDfMaterializationMatchesPlan,validateDfCopyInventory} from '../scripts/qa-reviewed-df-plan';
 import {runReviewedDf,validateReviewedDfWorkerResult} from '../scripts/qa-reviewed-df-run';
 import {QaExecutor,assertHostReceiptDockerEnvironment,hostReceiptEnvironment,isHostReceiptCommand,assertReviewedDfResultOutput} from '../scripts/qa-executor';
 import {createHash} from 'node:crypto';
 
-test('DF controls require the pinned document, split and complete binding',()=>{
- const read=(path:string)=>JSON.parse(readFileSync(path,'utf8'));
- const [base,draft,plan,binding]=[DF_BASE,DF_DRAFT,DF_PLAN,DF_BINDING].map(read);
- assert.doesNotThrow(()=>validateDfControls(base,draft,plan,binding));
- assert.throws(()=>validateDfControls(base,{...draft,page:101},plan,binding));
- assert.throws(()=>validateDfControls(base,draft,{...plan,status:'approved'},binding));
- assert.throws(()=>validateDfControls(base,draft,plan,{...binding,samples:binding.samples.slice(1)}));
+test('DF controls reject a wrong source, page, review state or incomplete binding', () => {
+ const publication = 'ca-update-eca79f490623fc39addc954989d5e83f';
+ const source = {id: 'df-cm-ei-2018', uf: 'DF', local_path: DF_PDF, sha256: DF_PDF_SHA};
+ const base = {id: publication, format: 'curriculos-abertos/sharded-v1', sources: [source]};
+ const provenance = {source_id: source.id, base_manifest_sha256: DF_BASE_SHA, source_pdf_sha256: DF_PDF_SHA};
+ const draft = {...provenance, page: 100, postimages: [{id: 'first'}, {id: 'second'}]};
+ const plan = {...provenance, status: 'draft_not_accepted', retained_other_sample_count: 44};
+ const binding = {
+  publication, source_id: source.id, manifest_sha256: DF_BASE_SHA, source_sha256: DF_PDF_SHA,
+  sample_count: 45, samples: Array.from({length: 45}, (_, index) => ({id: index + 1})),
+ };
+ validateDfControls(base, draft, plan, binding);
+ assert.throws(() => validateDfControls({...base, sources: [{...source, uf: 'GO'}]}, draft, plan, binding));
+ assert.throws(() => validateDfControls(base, {...draft, page: 101}, plan, binding));
+ assert.throws(() => validateDfControls(base, draft, {...plan, status: 'approved'}, binding));
+ assert.throws(() => validateDfControls(base, draft, plan, {...binding, samples: binding.samples.slice(1)}));
 });
 
 test('DF completion refuses a reported manifest different from the retained output',()=>{
@@ -77,13 +85,13 @@ test('DF copier independently binds the fixed inventory and full planner receipt
  assert.throws(()=>validateDfCopyInventory(files,'qa-reviewed-df-test',{...inputs,reviewed_df_estimated_growth_bytes:growth+1},expected));
 });
 
-test('DF orchestrator refuses before executor until copying is supervised',async()=>{
+test('DF orchestrator refuses before executor until copying is supervised',async(t)=>{
  const options={owner:'synthetic',reviewedPipelineSha256:'a'.repeat(64),growthBytes:4*1024**3,hostReceiptProjects:[{name:'curriculos-abertos-clean-one',identity_sha256:'a'.repeat(64)},{name:'curriculos-abertos-clean-two',identity_sha256:'b'.repeat(64)}]};
- let request:any;
- const executor:any={run:(value:any)=>{request=value;return Promise.resolve('admitted');}};
+ const executor=new QaExecutor();
+ const run=t.mock.method(executor,'run',()=>{throw Error('unexpected executor invocation');});
  await assert.rejects(runReviewedDf(options,executor),/independently supervised copier/);
- assert.equal(request,undefined);
  await assert.rejects(runReviewedDf({...options,growthBytes:1},executor));
+ assert.equal(run.mock.callCount(),0);
 });
 
 test('DF materialization must match the supervised plan and budget',()=>{

@@ -12,11 +12,12 @@ test('retained ledger with malformed resources or recorded children remains pend
  const id='qa-unit-12345678-1234-4234-8234-123456789abc',dir=join(root,'var','jobs',id);mkdirSync(dir,{recursive:true});
  const path=join(dir,'retention.json');
  const resource={kind:'file',id:'preserved',owned:true,disposition:'retain',status:'retained'};
- const base={schema:'curriculos/qa-run-v1',id,root,status:'retained',resources:[resource],children:[]};
+ const base={schema:'curriculos/qa-run-v1',id,root,status:'retained',inputs:{},resources:[resource],children:[]};
  const qa=new QaExecutor({root});
  const pending=()=> (qa as unknown as {pendingRuns():string[]}).pendingRuns();
  writeFileSync(path,JSON.stringify(base));assert.deepEqual(pending(),[]);
  for(const patch of [
+  {inputs:null},
   {resources:[{...resource,owned:'true'}],children:[]},
   {resources:[{...resource,disposition:'invalid'}],children:[]},
   {resources:[null],children:[]},

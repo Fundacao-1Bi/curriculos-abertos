@@ -1,10 +1,11 @@
 /** Synthetic integration: real DF planner child, executor lease and watchdog.
  * The fixed DF pins in a temporary copy are replaced with pins for tiny synthetic
  * controls; Docker probes are mocked. No real QA, database or national data. */
+import { copyQaRuntime, qaRuntimeFiles } from './fixtures/qa-runtime';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {cpSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,realpathSync,statfsSync,symlinkSync,writeFileSync} from 'node:fs';
+import {existsSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,realpathSync,statfsSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -18,15 +19,13 @@ for(const scenario of ['success','input-drift','watchdog-timeout'] as const)test
  const root=realpathSync(mkdtempSync(join(tmpdir(),'qa-df-planner-positive-'))), retention=join(root,'fixture-retention.json');
  const sourceScript=readFileSync(join(project,'scripts/qa-reviewed-df-plan.ts'));
  const files=(dir:string):string[]=>readdirSync(join(project,dir),{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(join(dir,e.name)):e.isFile()?[join(dir,e.name)]:[]).sort();
- const sourceInputs=files('scripts').map(path=>({path,sha256:sha(readFileSync(join(project,path)))}));
+ const sourceInputs=[...files('scripts'),...qaRuntimeFiles].map(path=>({path,sha256:sha(readFileSync(join(project,path)))}));
  let runDirectory='',passed=false;
- const save=(status:string)=>writeFileSync(retention,JSON.stringify({owner:'qa-reviewed-df-planner-positive-synthetic.test.ts',purpose:'Test real supervised DF planner with synthetic pins and data',scenario,root,runDirectory,status,source_planner_sha256:sha(sourceScript),source_inputs:sourceInputs,synthetic_inputs:'Deterministic controls and bytes declared in test; no national inputs',dependency_note:'node_modules shared via symlink; not an isolated dependency proof',resources:['scripts','pipeline','data','docs','var/jobs','node_modules symlink'],budget:{required_free_bytes:24*gib,reserve_bytes:20*gib},decision:'retain',review:'Review before cleanup'},null,2));
+ const save=(status:string)=>writeFileSync(retention,JSON.stringify({owner:'qa-reviewed-df-planner-positive-synthetic.test.ts',purpose:'Test real supervised DF planner with synthetic pins and data',scenario,root,runDirectory,status,source_planner_sha256:sha(sourceScript),source_inputs:sourceInputs,synthetic_inputs:'Deterministic controls and bytes declared in test; no national inputs',dependency_note:'node_modules shared via symlink; not an isolated dependency proof',resources:['scripts',...qaRuntimeFiles,'pipeline','data','docs','var/jobs','node_modules symlink'],budget:{required_free_bytes:24*gib,reserve_bytes:20*gib},decision:'retain',review:'Review before cleanup'},null,2));
  save('preparing');
  try{
-  cpSync(join(project,'scripts'),join(root,'scripts'),{recursive:true});
-  for(const input of sourceInputs)assert.equal(sha(readFileSync(join(root,input.path))),input.sha256,'Script changed during fixture copy');
-  cpSync(join(project,'package.json'),join(root,'package.json'));
-  symlinkSync(join(project,'node_modules'),join(root,'node_modules'),'dir');
+  copyQaRuntime(project, root);
+  for(const input of sourceInputs)assert.equal(sha(readFileSync(join(root,input.path))),input.sha256,'QA runtime input changed during fixture copy');
   const wd=join(root,'scripts/qa-command-watchdog.py');let watchdog=readFileSync(wd,'utf8');
   const entry="if __name__ == '__main__':";assert.equal(watchdog.split(entry).length,2);
   watchdog=watchdog.replace(entry,"docker_free = lambda *args: 100 * 1024**3\nhost_receipt_jobs_idle = lambda *args: True\n\n"+entry);writeFileSync(wd,watchdog);

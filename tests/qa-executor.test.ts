@@ -595,18 +595,23 @@ test('a live owner cannot be reconciled away merely because a caller asks',()=>t
 }));
 
 test('a dead parent cannot release its lock while a recorded child is still alive',()=>temporary(async root=>{
+ const reviewer=executor(root,{resourceUsage:(resources:{id:string;path?:string}[])=>resources.map(resource=>({resource_id:resource.id,path:resource.path,open_paths:[],filesystem_mounts:[],bind_mounts:[],volume_references:[]}))});
  const owner=child(root,'hold-child');let childPid:number|undefined;
  try{
   const tracked=await owner.event('tracked-child');childPid=Number(tracked.pid);assert.ok(childPid>0);
   await killAndWait(owner);
   const retained=await records(root);assert.equal(retained.length,1);const runId=basename(dirname(retained[0].path));
-  assert.throws(()=>executor(root).reconcile({runId,decision:'retain',reason:'Preserve evidence but do not overtake a live owned child'}),/child.*active|filho/i);
+  assert.throws(()=>reviewer.reconcile({runId,decision:'retain',reason:'Preserve evidence but do not overtake a live owned child'}),/child.*active|filho/i);
   const blocked=child(root,'once');assert.notEqual(await blocked.exited,0);
   process.kill(childPid,'SIGKILL');
   for(let attempt=0;attempt<40&&processIdentity(childPid);attempt++)await new Promise(done=>setTimeout(done,25));
   assert.equal(processIdentity(childPid),null,'Owned fixture child must terminate before reconciliation');
-  childPid=undefined;
-  executor(root).reconcile({runId,decision:'retain',reason:'Owned parent and child are confirmed dead; retain evidence'});
+  const stoppedPid=childPid;childPid=undefined;
+  reviewer.reconcile({runId,decision:'retain',reason:'Owned parent and child are confirmed dead; retain evidence'});
+  const ledgerPath=retained[0].path;
+  assert.deepEqual(JSON.parse(await readFile(ledgerPath,'utf8')).children,[]);
+  const receipt=(await readdir(dirname(ledgerPath))).find(name=>name.startsWith('reconciliation-'));
+  assert.ok(receipt);assert.equal(JSON.parse(await readFile(join(dirname(ledgerPath),receipt),'utf8')).stopped_children[0].pid,stoppedPid);
   const successor=child(root,'once');assert.equal(await successor.exited,0,successor.output().stderr);
  }finally{await killAndWait(owner);if(childPid&&processIdentity(childPid))process.kill(childPid,'SIGKILL');}
 }));

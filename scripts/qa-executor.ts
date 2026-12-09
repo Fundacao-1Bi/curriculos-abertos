@@ -699,7 +699,13 @@ export class QaExecutor {
   assert.equal(record.schema,'curriculos/qa-run-v1');assert.equal(record.id,input.runId,'QA ledger identity differs from requested run');assert.equal(record.root,this.root);
   assert.equal(record.process.host,this.probes.processIdentity(process.pid)?.host,'Cannot reconcile a run owned by another host');
   assert.ok(!sameProcess(this.probes.processIdentity(record.process.pid),record.process),'Owner is still active');
-  for(const child of [...record.children,...watchdogChildren(record,this.root,this.probes.processIdentity)])assert.ok(!sameProcess(this.probes.processIdentity(child.pid),child),'Owned child is still active');
+  const checkChildrenStopped=()=>{
+   for(const child of [...record.children,...watchdogChildren(record,this.root,this.probes.processIdentity)]){
+    assert.ok(child&&Number.isSafeInteger(child.pid)&&child.pid>0&&typeof child.start==='string'&&child.start.trim()&&child.host===record.process.host,'Cannot verify recorded child identity');
+    assert.ok(!sameProcess(this.probes.processIdentity(child.pid),child),'Owned child is still active');
+   }
+  };
+  checkChildrenStopped();
   // A quiescence barrier may outlive the process that acquired it.  A generic
   // retain decision cannot establish that it was released safely: in
   // particular, `planned` can mean the process died during acquisition.
@@ -786,13 +792,15 @@ export class QaExecutor {
   // review lock serializes cooperating reviewers, but is not an OS-level CAS
   // against an arbitrary external writer; isolation remains required.
   assert.ok(!sameProcess(this.probes.processIdentity(record.process.pid),record.process),'Owner became active during reconciliation');
-  for(const child of [...record.children,...watchdogChildren(record,this.root,this.probes.processIdentity)])assert.ok(!sameProcess(this.probes.processIdentity(child.pid),child),'Owned child became active during reconciliation');
+  checkChildrenStopped();
   assert.ok(readFileSync(p).equals(reviewedLedger),'QA ledger changed during reconciliation; review again');
   assert.ok(reviewedLease?entryPresent(this.lock())&&readControlFile(this.lock()).equals(reviewedLease):!entryPresent(this.lock()),'QA workspace lock changed during reconciliation; review again');
   record.resources=[...ordinary,...receiptResources];
+  const stoppedChildren=record.children;
+  record.children=[];
   record.status='retained';record.retention={reason:input.reason,review_event:'Before reuse or disposal of retained resources',resource_use_snapshot:resourceUse};record.updated_at=now();
   ledgerWriteAttempted=true;
-  atomic(p,record);exclusive(join(dirname(p),'reconciliation-'+randomUUID()+'.json'),{at:now(),decision:input.decision,reason:input.reason,resources_preserved:true});
+  atomic(p,record);exclusive(join(dirname(p),'reconciliation-'+randomUUID()+'.json'),{at:now(),decision:input.decision,reason:input.reason,resources_preserved:true,stopped_children:stoppedChildren});
   if(lease){const current=JSON.parse(readControlFile(this.lock()).toString('utf8'));assert.equal(current.run_id,record.id);assert.equal(current.token_sha256,record.token_sha256);unlinkSync(this.lock());}
   reviewCompleted=true;
   }finally{if(!ledgerWriteAttempted||reviewCompleted){const review=JSON.parse(readFileSync(reviewLock,'utf8'));if(review.owner===reviewOwner)unlinkSync(reviewLock);}}

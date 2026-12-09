@@ -12,6 +12,7 @@
     "start": "next start --hostname 0.0.0.0",
     "typecheck": "tsc --noEmit",
     "test": "tsx scripts/test-all.ts",
+    "audit:historical": "tsx --test tests/historical/*.audit.ts",
     "db:migrate": "tsx scripts/migrate.ts",
     "data:ingest": "sh scripts/data-ingest.sh",
     "data:import": "tsx scripts/import-data.ts",
