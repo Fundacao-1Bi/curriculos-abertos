@@ -25,6 +25,7 @@ export function validateBundle(value:unknown):asserts value is Bundle {
  if(!Array.isArray(b.sources)||!Array.isArray(b.items)||!Array.isArray(b.relations)||!Array.isArray(b.coverage)||!Array.isArray(b.changelog)) throw new DomainError(422,'INVALID_BUNDLE','Coleções obrigatórias ausentes.');
  for(const [key,records]of [['item_count',b.items],['relation_count',b.relations],['source_count',b.sources]] as const)if(Object.hasOwn(b,key)&&b[key]!==records.length)throw new DomainError(422,'BUNDLE_COUNT_MISMATCH',`Contagem ${key} difere dos registros.`);
  for(const row of b.coverage)if(!row||typeof row!=='object'||Array.isArray(row))throw new DomainError(422,'INVALID_COVERAGE','Cobertura precisa de linhas estruturadas por recorte.');
+ const nationalAgeSources=new Set<string>();
  const sourceIds=new Set<string>(), sourcesById=new Map<string,Bundle['sources'][number]>(), itemIds=new Set<string>(), relationIds=new Set<string>();
  for(const s of b.sources) {
   if(!s||typeof s!=='object'||Array.isArray(s))throw new DomainError(422,'INVALID_SOURCE','Fonte deve ser objeto.');
@@ -39,12 +40,15 @@ export function validateBundle(value:unknown):asserts value is Bundle {
   if(s.sha256!==undefined&&s.sha256!==null&&!/^[a-f0-9]{64}$/.test(s.sha256))throw new DomainError(422,'INVALID_SOURCE_HASH',s.id);
   for(const field of ['edition','document_date','homologation_date','application_period','collected_at','local_path'] as const)if(s[field]!==undefined&&s[field]!==null&&typeof s[field]!=='string')throw new DomainError(422,'INVALID_SOURCE_FIELD',`Fonte ${s.id}: ${field} deve ser texto ou nulo.`);
   sourceIds.add(s.id);sourcesById.set(s.id,s);
+  if(s.uf==='BR'&&s.stages.includes('EI')&&s.primary_document===true&&s.artifact_url&&s.sha256&&
+     ['referencial_curricular','complemento_nacional'].includes(s.document_type))nationalAgeSources.add(s.id);
  }
  for(const item of b.items) {
   if(!item||typeof item!=='object'||Array.isArray(item))throw new DomainError(422,'INVALID_ITEM','Item deve ser objeto.');
   if(typeof item.id!=='string'||!item.id||item.id.length>500||itemIds.has(item.id)) throw new DomainError(422,'DUPLICATE_ITEM',`Item duplicado ou inválido: ${item.id}`);
   if(!sourceIds.has(item.source_id)) throw new DomainError(422,'DANGLING_SOURCE',`Fonte não encontrada: ${item.source_id}`);
-  if(item.uf!==sourcesById.get(item.source_id)?.uf)throw new DomainError(422,'ITEM_SOURCE_UF_MISMATCH',`UF divergente da fonte: ${item.id}`);
+  const itemSource=sourcesById.get(item.source_id)!;
+  if(item.uf!==itemSource.uf)throw new DomainError(422,'ITEM_SOURCE_UF_MISMATCH',`UF divergente da fonte: ${item.id}`);
   if(item.uf!=='BR'&&!Object.hasOwn(UFS,item.uf))throw new DomainError(422,'INVALID_UF',`UF inválida: ${item.uf}`);
   if(typeof item.curriculum_id!=='string'||!item.curriculum_id||typeof item.text!=='string'||!item.text.trim()||typeof item.kind!=='string') throw new DomainError(422,'INVALID_ITEM',`Item sem contexto/texto/tipo: ${item.id}`);
   if(typeof item.normalized_text!=='string'||!Object.hasOwn(item,'parent_id')||!Object.hasOwn(item,'editorial_note')||typeof item.extraction_revision!=='string'||(item.parent_id!==null&&typeof item.parent_id!=='string')||(item.editorial_note!==null&&typeof item.editorial_note!=='string'))throw new DomainError(422,'INVALID_ITEM','Campos canônicos ausentes.');
@@ -52,7 +56,7 @@ export function validateBundle(value:unknown):asserts value is Bundle {
   checkReviews(item);
   if(item.code!==null&&typeof item.code!=='string')throw new DomainError(422,'INVALID_ITEM','Código deve ser texto ou nulo.');
   if(!Array.isArray(item.positions)||!Array.isArray(item.evidence)||!item.evidence.length)throw new DomainError(422,'MISSING_EVIDENCE',`Item sem evidência: ${item.id}`);
-  for(const p of item.positions) {if(!p||typeof p!=='object'||Array.isArray(p))throw new DomainError(422,'INVALID_POSITION',item.id);validatePositionAge(p as unknown as Record<string,unknown>,item.source_id);for(const field of ['component','area','year_label','age_group','period'] as const)if(p[field]!==undefined&&p[field]!==null&&typeof p[field]!=='string')throw new DomainError(422,'INVALID_POSITION',`Campo de posicionamento ${field} inválido: ${item.id}`);if(!sourcesById.get(item.source_id)?.stages.includes(p.stage))throw new DomainError(422,'ITEM_SOURCE_STAGE_MISMATCH',`Etapa divergente da fonte: ${item.id}`);if(!['EI','EF','EM'].includes(p.stage))throw new DomainError(422,'INVALID_POSITION',item.id);if(p.years!==undefined&&p.years!==null&&(!Array.isArray(p.years)||p.years.some(y=>!Number.isInteger(y)||y<1||y>12)))throw new DomainError(422,'INVALID_POSITION',item.id);}
+  for(const p of item.positions) {if(!p||typeof p!=='object'||Array.isArray(p))throw new DomainError(422,'INVALID_POSITION',item.id);const ageDocuments=p.stage==='EI'&&item.uf==='BR'&&itemSource.document_type==='vocabulario_bncc'?nationalAgeSources:undefined;validatePositionAge(p as unknown as Record<string,unknown>,item.source_id,ageDocuments);for(const field of ['component','area','year_label','age_group','period'] as const)if(p[field]!==undefined&&p[field]!==null&&typeof p[field]!=='string')throw new DomainError(422,'INVALID_POSITION',`Campo de posicionamento ${field} inválido: ${item.id}`);if(!itemSource.stages.includes(p.stage))throw new DomainError(422,'ITEM_SOURCE_STAGE_MISMATCH',`Etapa divergente da fonte: ${item.id}`);if(!['EI','EF','EM'].includes(p.stage))throw new DomainError(422,'INVALID_POSITION',item.id);if(p.years!==undefined&&p.years!==null&&(!Array.isArray(p.years)||p.years.some(y=>!Number.isInteger(y)||y<1||y>12)))throw new DomainError(422,'INVALID_POSITION',item.id);}
   if(!item.evidence.some(e=>e?.source_id===item.source_id))throw new DomainError(422,'MISSING_PRIMARY_EVIDENCE',item.id);
   for(const e of item.evidence) if(!validEvidence(e,sourceIds)||!e.excerpt.trim())throw new DomainError(422,'INVALID_EVIDENCE',`Localizador ausente/inválido: ${item.id}`);
   itemIds.add(item.id);
