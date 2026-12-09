@@ -66,7 +66,7 @@ export default async function LearningDetail({ params, searchParams }: LearningP
   const recordPath = '/aprendizagens/' + encodeURIComponent(id);
 
   return <>
-    <Link className="back-link" href={url('/buscar', fixed)}>← Voltar à busca</Link>
+    <Link className="back-link" href={url('/buscar', fixed)}><span aria-hidden="true">← </span>Voltar à busca</Link>
     <Heading eyebrow={area} title={item.code || kind.charAt(0).toLocaleUpperCase('pt-BR') + kind.slice(1)}>
       {stages.length > 0 && <p>{stages.join(' / ')}</p>}
     </Heading>
@@ -81,7 +81,7 @@ export default async function LearningDetail({ params, searchParams }: LearningP
       <div className="toolbar">
         <CopyButton text={reference} /><ShareButton publication={result.publication} />
         {item.code && <CopyButton text={item.code}>Copiar código</CopyButton>}
-        {item.uf === 'BR' && <Link href={url('/panorama/' + encodeURIComponent(id), edition)}>Ver nos currículos das 27 UFs</Link>}
+        {item.uf === 'BR' && <Link href={url('/panorama/' + encodeURIComponent(id), edition)}>Consultar vínculos nos estados e no Distrito Federal</Link>}
       </div>
     </section>
     <section className="detail-block" id="fonte"><h2>Fonte do texto</h2>

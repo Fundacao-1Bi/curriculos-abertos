@@ -18,14 +18,15 @@ function RecordLink({ record, uf, publication, basis, compact = false }: {
 }) {
   const code = record.code || 'Registro sem código';
   const evidence = record.status ? evidenceLabels[record.status] : basis;
-  const description = `${uf} · ${UFS[uf]} · ${code} · ${evidence}`;
+  const stateName = UFS[uf];
+  const description = compact ? `${stateName} · ${code} · ${evidence}` : `${code} · ${stateName} · ${evidence}`;
   return <Link href={url('/aprendizagens/' + encodeURIComponent(record.id), { publication })}
-    title={description} aria-label={description}>{compact ? uf : code}</Link>;
+    title={description} aria-label={description}>{compact ? stateName : code}</Link>;
 }
 
 function VersionRow({ state, publication }: { state: LinkedState; publication: string }) {
   return <li className={styles.versionRow}>
-    <abbr title={UFS[state.uf]}>{state.uf}</abbr>
+    <span className={styles.stateName}>{UFS[state.uf]}</span>
     <div className={styles.versionLinks}>
       {state.base.map(record => <RecordLink key={record.id} uf={state.uf} record={record} publication={publication} basis="Código-base no registro estadual" />)}
       {state.variants.map(record => <RecordLink key={record.id} uf={state.uf} record={record} publication={publication} basis="Adaptação identificada pelo código estadual" />)}
@@ -34,8 +35,8 @@ function VersionRow({ state, publication }: { state: LinkedState; publication: s
   </li>;
 }
 
-export function StateLinks({ linkedUfs, nationalId, publication }: {
-  linkedUfs: LinkedState[]; nationalId: string; publication: string;
+export function StateLinks({ linkedUfs, nationalId, nationalCode, publication }: {
+  linkedUfs: LinkedState[]; nationalId: string; nationalCode: string; publication: string;
 }) {
   const byUf = new Map(linkedUfs.map(state => [state.uf, state]));
   const groups = categories.map(category => ({
@@ -48,7 +49,7 @@ export function StateLinks({ linkedUfs, nationalId, publication }: {
       <span className={styles.meter} aria-hidden="true">{groups.map(({ category, states }) =>
         <span key={category} className={styles[category]} style={{ width: `${100 * states.length / allUfs.length}%` }} />
       )}</span>
-      <span>Base ou adaptação em <strong>{present} de {allUfs.length} UFs</strong></span>
+      <span>Base ou adaptação em <strong>{present} de {allUfs.length} unidades federativas</strong><span className="sr-only"> para {nationalCode}</span></span>
     </summary>
     <div className={styles.states}>
       {groups.map(({ category, states }) => <section key={category}>
@@ -56,7 +57,7 @@ export function StateLinks({ linkedUfs, nationalId, publication }: {
           {stateVersionLabels[category]} ({states.length})</h4>
         <ul>{states.map(uf => {
           const state = byUf.get(uf);
-          if (!state) return <li key={uf}><abbr title={UFS[uf]}>{uf}</abbr></li>;
+          if (!state) return <li key={uf}><span className={styles.stateName}>{UFS[uf]}</span></li>;
           if (category === 'base' && state.base.length === 1 && !state.related.length) {
             return <li key={uf}><RecordLink uf={uf} record={state.base[0]} publication={publication}
               basis="Código-base no registro estadual" compact /></li>;
@@ -66,7 +67,7 @@ export function StateLinks({ linkedUfs, nationalId, publication }: {
         {category === 'absent' && <p>Esta edição não identificou a base nem uma adaptação nessas UFs.</p>}
       </section>)}
       <p>As adaptações são identificadas por um código derivado da BNCC ou por um vínculo de adaptação registrado. O código-base também pode ter redação estadual.</p>
-      <Link href={url('/panorama/' + encodeURIComponent(nationalId), { publication })}>Comparar textos e consultar fontes</Link>
+      <Link href={url('/panorama/' + encodeURIComponent(nationalId), { publication })}>Comparar textos e consultar fontes de {nationalCode}</Link>
     </div>
   </details>;
 }

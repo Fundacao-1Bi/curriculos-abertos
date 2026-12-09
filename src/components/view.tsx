@@ -27,7 +27,7 @@ export function Heading({ eyebrow, title, children }: { eyebrow?: string; title:
 }
 
 export function Publication({ id }: { id: string }) {
- return <p className="publication"><Link href={url('/publicacoes', { publication: id }) + '#edicao-' + encodeURIComponent(id)}>Ver edição do catálogo</Link></p>;
+ return <p className="publication"><Link href={url('/publicacoes', { publication: id }) + '#edicao-' + encodeURIComponent(id)}>Consultar edição do catálogo</Link></p>;
 }
 
 export function Notice({children,title='Sobre os dados'}:{children:React.ReactNode;title?:string}) {
@@ -36,7 +36,7 @@ export function Notice({children,title='Sobre os dados'}:{children:React.ReactNo
 
 export function Empty({children='Tente outro termo ou retire um dos filtros.',publication}:{children?:React.ReactNode;publication?:string}) {
  return <div className="empty"><h2>Nenhum resultado</h2><p>{children}</p>
-  <Link href={url('/buscar',{publication})}>Ver todas as aprendizagens</Link>
+  <Link href={url('/buscar',{publication})}>Consultar todas as aprendizagens</Link>
  </div>;
 }
 export function Badge({children}:{children:React.ReactNode}) { return <span className="badge">{children}</span>; }
@@ -56,7 +56,7 @@ export function Filters({ query, action = '/buscar', compact = false, kinds = []
  return <form key={filterFormKey(query, action, compact)} action={action} className={'filters ' + (compact ? 'compact' : '')} role="search">
   <input type="hidden" name="publication" value={query.publication ?? ''} />
   {hidden.map(key => query[key] ? <input key={key} type="hidden" name={key} value={String(query[key])} /> : null)}
-  {Boolean(query.parent_id) && <p className="muted">Exibindo registros de uma seção do documento. <Link href={url('/aprendizagens/' + encodeURIComponent(String(query.parent_id)), { publication: query.publication })}>Ver seção</Link></p>}
+  {Boolean(query.parent_id) && <p className="muted">Exibindo registros de uma seção do documento. <Link href={url('/aprendizagens/' + encodeURIComponent(String(query.parent_id)), { publication: query.publication })}>Consultar seção do documento</Link></p>}
   <label className="search-field">Código, trecho ou tema<input type="search" name="q" defaultValue={query.q} /></label>
   <label>Estado ou BNCC<select name="uf" defaultValue={query.uf ?? ''}>
    <option value="">Todos</option><option value="BR">BNCC</option>
@@ -66,7 +66,7 @@ export function Filters({ query, action = '/buscar', compact = false, kinds = []
    {['EI', 'EF', 'EM'].map(v => <option key={v} value={v}>{label(v)}</option>)}
   </select></label>
   <label>Componente ou campo de experiência<input name="component" defaultValue={query.component} placeholder="Ex.: Matemática" /></label>
-  <label>Ano escolar<input name="year" defaultValue={query.year} placeholder="Ex.: 6 ou 6-9" /></label>
+  <label>Ano escolar (por exemplo, 6 ou 6-9)<input name="year" defaultValue={query.year} /></label>
   {compact ? ageControls : <details className="advanced-filters" open={additionalFilters.some(key => Boolean(query[key])) || includeUnknown}>
    <summary>Mais filtros</summary>
    <div>
@@ -75,7 +75,7 @@ export function Filters({ query, action = '/buscar', compact = false, kinds = []
      {[...new Set([...kinds, ...(query.kind ? [String(query.kind)] : [])])].map(value => <option key={value} value={value}>{label(value)}</option>)}
     </select></label>
     <label>Grupo etário<input name="age_group" defaultValue={query.age_group} /></label>
-    <label>Idade em meses<input name="age_months" defaultValue={query.age_months} placeholder="Ex.: 0-6 ou 18" /></label>
+    <label>Idade em meses (por exemplo, 0-6 ou 18)<input name="age_months" defaultValue={query.age_months} /></label>
     {ageControls}
     <label>Edição do documento<input name="edition" defaultValue={query.edition} /></label>
     <label>Currículo<input name="curriculum" defaultValue={query.curriculum} /></label>
@@ -104,18 +104,19 @@ export function learningTextOrigin(item:Learning):string|undefined {
 export function LearningCard({item,publication,query={},children}:{item:Learning|Row;publication:string;query?:Query;children?:React.ReactNode}) {
  const v=item as Learning;
  const origin=learningTextOrigin(v);
+ const territory = v.uf === 'BR' ? 'BNCC' : UFS[v.uf];
  const pages = Array.isArray(v.paginas_pdf) ? v.paginas_pdf : undefined;
  const positions = v.positions ?? [];
  const href = url('/aprendizagens/' + encodeURIComponent(v.id), { ...query, publication });
  const years = [...new Set(positions.map(p => p.year_label || p.age_label || p.age_group).filter(Boolean))];
  return <article className="learning-card">
   <div className="learning-meta">
-   <span>{v.uf === 'BR' ? 'BNCC' : UFS[v.uf]}</span>
+   <span>{territory}</span>
    {positions.slice(0, 2).map((p, i) => <span key={i}>{label(p.stage)}{p.component && ' · ' + p.component}</span>)}
    {years.length > 0 && <span>{years.join(' · ')}</span>}
   </div>
   {v.code ? <>
-   <h3><Link href={href}>{v.code}</Link></h3>
+   <h3><Link href={href}>{v.code}<span className="sr-only"> — {territory}</span></Link></h3>
    <p className="official-text">{v.text}</p>
   </> : <h3 className="uncoded-title"><Link href={href}>{v.text || label(v.kind ?? 'Aprendizagem')}</Link></h3>}
   <div className="card-foot">
@@ -129,7 +130,7 @@ export function LearningCard({item,publication,query={},children}:{item:Learning
   {children}
  </article>;
 }
-export function Pagination({total,page=1,limit=25,path,query,pageKey='page'}:{total:number;page?:number;limit?:number;path:string;query:Query;pageKey?:string}) { const pages=Math.max(1,Math.ceil(total/limit));const boundary=paginationLimit(page,limit,total);return <nav className="pagination" aria-label="Páginas de resultados"><span>Página {format(page)} de {format(pages)}</span><div>{page>1?<Link rel="prev" href={url(path,query,{[pageKey]:page-1})}>← Anterior</Link>:null}{page<pages&&!boundary?<Link rel="next" href={url(path,query,{[pageKey]:page+1})}>Próxima →</Link>:null}</div>{boundary?<p role="status">{boundary.message}</p>:null}</nav>; }
+export function Pagination({total,page=1,limit=25,path,query,pageKey='page'}:{total:number;page?:number;limit?:number;path:string;query:Query;pageKey?:string}) { const pages=Math.max(1,Math.ceil(total/limit));const boundary=paginationLimit(page,limit,total);return <nav className="pagination" aria-label="Páginas de resultados"><span>Página {format(page)} de {format(pages)}</span><div>{page>1?<Link rel="prev" href={url(path,query,{[pageKey]:page-1})}><span aria-hidden="true">← </span>Página anterior</Link>:null}{page<pages&&!boundary?<Link rel="next" href={url(path,query,{[pageKey]:page+1})}>Próxima página<span aria-hidden="true"> →</span></Link>:null}</div>{boundary?<p role="status">{boundary.message}</p>:null}</nav>; }
 export function EvidenceList({evidence,sources,publication}:{evidence:unknown;sources:Source[];publication:string}) {
  const sourceById=new Map(sources.map(source=>[source.id,source]));
  return <div className="evidence-list">{rows(evidence).map((entry,i)=>{
@@ -145,8 +146,8 @@ export function EvidenceList({evidence,sources,publication}:{evidence:unknown;so
    {!catalogue && entry.excerpt ? <blockquote>{String(entry.excerpt)}</blockquote> : null}
    {catalogue?<><p>O documento original ainda não foi identificado.</p>{(entry.section || entry.excerpt) ? <details><summary>Referência no catálogo</summary>{Boolean(entry.section) && <p>{String(entry.section)}</p>}{Boolean(entry.excerpt) && <blockquote>{String(entry.excerpt)}</blockquote>}</details> : null}</>:href?
     <a href={pdfLink?href.split('#')[0]+'#page='+entry.page:href} target="_blank" rel="noreferrer">
-     {vocabulary?'Consultar vocabulário da BNCC':pdfLink?'Abrir página do documento':source?.artifact_url?'Abrir documento':'Consultar referência da fonte'} ↗
-    </a>:<Link href={url('/fontes',{publication,q:entry.source_id})}>Consultar fonte</Link>}
+     {vocabulary?'Consultar vocabulário da BNCC':pdfLink?'Abrir página '+entry.page+' do documento':source?.artifact_url?'Abrir documento':'Consultar referência da fonte'}<span className="sr-only">{source?.title && ' — ' + source.title}</span> (nova aba)
+    </a>:<Link href={url('/fontes',{publication,q:entry.source_id})}>Consultar fonte<span className="sr-only">{source?.title && ' — ' + source.title}</span></Link>}
   </article>;
  })}</div>;
 }

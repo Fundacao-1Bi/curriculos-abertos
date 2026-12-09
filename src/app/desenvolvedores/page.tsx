@@ -38,14 +38,14 @@ export default async function Developers({ searchParams }: { searchParams: Searc
 
   return <>
     <Heading title="API e MCP">
-      <p>Consulte o catálogo no seu aplicativo ou cliente MCP. O acesso à leitura é público e dispensa cadastro.</p>
+      <p>Use a interface de programação (API) para consultar o catálogo em um aplicativo. Para conectar um assistente de inteligência artificial, use o <span lang="en">Model Context Protocol</span> (MCP). A consulta é pública e dispensa cadastro.</p>
     </Heading>
     <div className="prose">
       <section>
         <h2>Buscar aprendizagens pela API</h2>
         <p>Este exemplo retorna até cinco registros do Ensino Fundamental de São Paulo. Acrescente <code>q</code> para buscar um termo ou código da BNCC.</p>
         <pre><code>{`curl '${origin}${exampleUrl}'`}</code></pre>
-        <p><a href={exampleUrl}>Abrir o resultado em JSON</a> · <Link href={url('/desenvolvedores/openapi', { publication })}>Consultar a referência da API</Link></p>
+        <p><a href={exampleUrl}>Consultar o exemplo de São Paulo em JSON</a> · <Link href={url('/desenvolvedores/openapi', { publication })}>Consultar a referência da API</Link></p>
       </section>
       <section>
         <h2>Identificar registros e percorrer resultados</h2>
@@ -67,7 +67,7 @@ while (next) {
         <h2>Conectar um cliente MCP</h2>
         <p>Adicione <code>{origin}/mcp</code> como servidor remoto com transporte Streamable HTTP. As ferramentas permitem buscar aprendizagens, comparar currículos e consultar fontes.</p>
         <details>
-          <summary>Exemplo de configuração</summary>
+          <summary>Exemplo de configuração do cliente MCP</summary>
           <pre><code>{JSON.stringify({ mcpServers: { 'curriculos-abertos': { url: origin + '/mcp' } } }, null, 2)}</code></pre>
         </details>
       </section>

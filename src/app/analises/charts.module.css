@@ -114,8 +114,8 @@
   border-radius: 3px;
 }
 .matrixModes a { padding: .42rem .7rem; font-weight: 700; font-size: .85rem; text-decoration: none; }
-.matrixModes a[aria-current] { background: var(--ink); color: var(--white); }
-.matrixModes a:focus-visible { outline-offset: -3px; }
+.matrixModes a[aria-current] { background: var(--ink); color: var(--white); text-decoration: underline; }
+.matrixModes a:focus-visible { outline-color: currentColor; outline-offset: -3px; }
 .matrixFilters {
   display: flex;
   flex-wrap: wrap;
@@ -148,7 +148,7 @@
 .suggested { background: #f4d5a8; color: #623d0c; }
 .noMatch { background: #d5d4c8; color: #343a33; }
 .insufficient { background: #eeeee8; color: #50554f; }
-.matrixScroll { position: relative; overflow-x: auto; max-width: 100%; margin: 1rem 0; }
+.matrixScroll { scroll-padding-inline-start: 15rem; position: relative; overflow-x: auto; max-width: 100%; margin: 1rem 0; }
 .matrix {
   width: 100%;
   border-collapse: separate;
@@ -183,6 +183,7 @@
 @media (max-width: 760px) {
   .charts { grid-template-columns: minmax(0, 1fr); }
   .reference { max-width: 7.5rem; }
+  .matrixScroll { scroll-padding-inline-start: 9rem; }
 }
 
 @media print {

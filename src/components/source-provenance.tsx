@@ -10,7 +10,7 @@ export function SourceLinks({ source }: { source: Row }) {
   const links: [string, unknown][] = [
     ['Abrir arquivo', source.artifact_url],
     ['Consultar referência', source.official_url],
-    ['Ver no catálogo de origem', source.catalogPage ?? source.catalog_page],
+    ['Consultar catálogo de origem', source.catalogPage ?? source.catalog_page],
     ['Consultar fonte indicada', source.originalSource ?? source.original_source],
     ['Abrir cópia consultada', source.effective_url],
   ];
@@ -19,7 +19,7 @@ export function SourceLinks({ source }: { source: Row }) {
     const href = publicUrl(value);
     if (!href || seen.has(href)) return null;
     seen.add(href);
-    return <a key={href} href={href} target="_blank" rel="noreferrer">{title}</a>;
+    return <a key={href} href={href} target="_blank" rel="noreferrer">{title}<span className="sr-only">{typeof source.title === 'string' && ' — ' + source.title}</span> (nova aba)</a>;
   })}</>;
 }
 
@@ -42,7 +42,7 @@ export function SourceProvenance({ source, publication }: { source: Row; publica
     {pendingEdition && <p>A vigência desta edição ainda não foi confirmada.</p>}
     {pendingProvenance && <p>Ainda não há confirmação de que o órgão emissor distribuiu esta cópia.</p>}
     {alternative && <p>Esta cópia apresenta o mesmo conteúdo de outra fonte do catálogo.
-      {typeof relationship.related_source_id === 'string' && <> <Link href={url('/buscar', { publication, source_id: relationship.related_source_id })}>Ver registros da fonte correspondente</Link></>}
+      {typeof relationship.related_source_id === 'string' && <> <Link href={url('/buscar', { publication, source_id: relationship.related_source_id })}>Consultar registros da fonte correspondente</Link></>}
     </p>}
   </>;
 }

@@ -22,7 +22,7 @@ export default async function Downloads({ searchParams }: { searchParams: Search
     <Heading title="Baixar dados">
       <p>Baixe os registros de uma edição inteira ou escolha quais entram no arquivo.</p>
     </Heading>
-    <p>Edição selecionada · <Link href={url('/publicacoes', { publication }) + '#edicao-' + encodeURIComponent(publication)}>{publication}</Link></p>
+    <p><Link href={url('/publicacoes', { publication }) + '#edicao-' + encodeURIComponent(publication)}>Detalhes da edição selecionada <code>{publication}</code></Link></p>
     <Filters query={fixed} action="/downloads" compact/>
     <section className="export-grid" aria-label="Formatos disponíveis">
       <article className="export-card">
@@ -39,7 +39,7 @@ export default async function Downloads({ searchParams }: { searchParams: Search
     <section className="prose">
       <h2>Como citar e reutilizar</h2>
       <p>Identifique o órgão responsável, o documento curricular, a página quando disponível e a edição do catálogo utilizada. As condições de uso dos textos variam conforme a fonte.</p>
-      <p>Os enunciados que usam o vocabulário da BNCC foram adaptados dos dados de bncc.dev, mantido pela Profy, sob a licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br">CC BY 4.0</a>.</p>
+      <p>Os enunciados que usam o vocabulário da Base Nacional Comum Curricular (BNCC) foram adaptados dos dados de bncc.dev, mantido pela Profy, sob a licença <a href="https://creativecommons.org/licenses/by/4.0/deed.pt-br">Creative Commons Atribuição 4.0 (CC BY 4.0)</a>.</p>
       <p><Link href={url('/fontes', { publication, uf: query.uf, stage: query.stage, edition: query.edition })}>Consultar fontes e condições de uso</Link></p>
     </section>
   </>;

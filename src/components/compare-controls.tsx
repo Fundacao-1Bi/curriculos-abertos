@@ -18,10 +18,10 @@ export function CompareControls({ query, publication, curricula }: { query: Quer
           setSelected(current => current.map((value, i) => i === index ? '' : value));
         }}>
           <option value="">Selecione uma UF</option>
-          {Object.entries(UFS).map(([uf, name]) => <option key={uf} value={uf}>{name} ({uf})</option>)}
+          {Object.entries(UFS).map(([uf, name]) => <option key={uf} value={uf} disabled={uf !== ufs[index] && ufs.includes(uf)}>{name} ({uf})</option>)}
         </select>
       </label>
-      {ufs[index] && <label>Currículo<select name={'curriculum' + (index + 1)} value={selected[index]} onChange={event => {
+      {ufs[index] && <label>Currículo de {ufs[index]}<select name={'curriculum' + (index + 1)} value={selected[index]} onChange={event => {
         const id = event.target.value;
         setSelected(current => current.map((value, i) => i === index ? id : value));
       }}>
@@ -35,7 +35,7 @@ export function CompareControls({ query, publication, curricula }: { query: Quer
       <option value="EF">Ensino Fundamental</option><option value="EM">Ensino Médio</option>
     </select></label>
     <details className="advanced-filters" open={Boolean(query.component || query.year || (query.limit && query.limit !== 10))}>
-      <summary>Mais opções</summary><div>
+      <summary>Mais filtros de comparação</summary><div>
         <label>Componente ou campo<input name="component" defaultValue={query.component} placeholder="Ex.: Matemática" /></label>
         <label>Ano ou faixa de anos<input name="year" defaultValue={query.year} placeholder="Ex.: 6 ou 6-9" /></label>
         <label>Resultados por UF<select name="limit" defaultValue={query.limit ?? 10}>

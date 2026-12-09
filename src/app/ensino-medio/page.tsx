@@ -21,12 +21,12 @@ export default async function EnsinoMedio({ searchParams }: { searchParams: Sear
   const total = ufs.reduce((sum, uf) => sum + uf.item_count, 0);
 
   return <>
-    <Link className="back-link" href={url('/', { publication: result.publication })}>← Todas as etapas</Link>
+    <Link className="back-link" href={url('/', { publication: result.publication })}><span aria-hidden="true">← </span>Todas as etapas</Link>
     <header className="page-heading">
       <h1>Ensino Médio</h1>
-      <form className="hero-search" action="/buscar" role="search">
-        <label className="sr-only" htmlFor="em-search">Código, trecho ou tema no Ensino Médio</label>
-        <input id="em-search" name="q" type="search" placeholder="Código, palavra ou trecho do currículo" />
+      <form className="catalogue-search" action="/buscar" role="search">
+        <label htmlFor="em-search">Código, palavra ou trecho do currículo</label>
+        <input id="em-search" name="q" type="search" />
         <input type="hidden" name="publication" value={result.publication} />
         <input type="hidden" name="stage" value="EM" />
         <button type="submit">Buscar no Ensino Médio</button>

@@ -22,7 +22,7 @@ type State = {
 
 async function accessibility(page: Page) {
   const result = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa'])
     .analyze();
   expect(
     result.violations.map((violation) => ({
@@ -70,7 +70,7 @@ test('portal SP: catálogo, estrutura, aprendizagem, fontes, busca, teclado, ace
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL((url) => url.pathname === '/ufs/SP' && url.searchParams.get('publication') === saved.publication);
   await expect(page.getByRole('heading', { name: 'São Paulo', exact: true })).toBeVisible();
-  const sourcesLink = page.getByRole('link', { name: 'Ver 5 fontes' });
+  const sourcesLink = page.getByRole('link', { name: 'Consultar 5 fontes (São Paulo)', exact: true });
   await expect(sourcesLink).toBeVisible();
   const sourcesUrl = new URL((await sourcesLink.getAttribute('href'))!, base);
   expect(sourcesUrl.pathname).toBe('/fontes');
