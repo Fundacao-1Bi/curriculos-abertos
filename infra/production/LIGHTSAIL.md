@@ -21,3 +21,35 @@ Execute [o bootstrap](lightsail-bootstrap.sh) como root para instalar Docker, Co
 Instale `lightsail-metrics.sh` em `/usr/local/sbin/curriculos-lightsail-metrics` e as duas unidades `curriculos-metrics` em `/etc/systemd/system/`. Em `/etc/curriculos-metrics.env`, defina `INSTANCE_NAME`, `AWS_DEFAULT_REGION` e, quando necessário, `AWS_SHARED_CREDENTIALS_FILE`. Ative `curriculos-metrics.timer`, execute o serviço uma vez e confira as cinco séries no namespace `CurriculosAbertos/Production`.
 
 Implante [o template dos alarmes](lightsail-alerts.yaml) com o nome real da instância e o ARN do SNS de produção. O SNS envia alertas pelo e-mail inscrito e pela integração de Slack existente. O alarme de prontidão cobre falha do app, do banco, do worker ou da coleta. O alarme de reserva avisa quando a capacidade de burst do Lightsail chega a 10%. A CPU avisa em 80%, a RAM em 80% e o disco em 85% após as janelas configuradas no template.
+
+## Sugestões de correção no Slack
+
+A ativação enfileira cada nova sugestão na mesma transação que a salva no
+PostgreSQL. O timer consulta as pendências elegíveis 30 segundos após cada
+execução. A mensagem
+inclui categoria, protocolo e link do painel. A descrição e os links
+informados no formulário ficam no portal. Sugestões anteriores à ativação
+continuam disponíveis no painel.
+
+Implante `lightsail-contribution-slack.yaml` com o papel híbrido do Lightsail
+e o ARN da função de Slack de produção. No host ativo, aplique
+`contribution-slack.sql` com `psql -v ON_ERROR_STOP=1` no banco do Compose
+`curriculos-production`. O SQL usa o mesmo lock das migrações da aplicação.
+Instale
+`contribution-slack.py` em `/usr/local/sbin/curriculos-contribution-slack`
+e as duas unidades `curriculos-contribution-slack` em `/etc/systemd/system/`.
+Defina `AWS_DEFAULT_REGION`, `CONTRIBUTION_SLACK_RELAY` (ARN da função) e
+`CONTRIBUTION_SLACK_ADMIN_URL` (URL HTTPS de `/admin`) em
+`/etc/curriculos-contribution-slack.env`. Execute `systemctl daemon-reload`
+e `systemctl enable --now curriculos-contribution-slack.timer`.
+
+Use `journalctl -u curriculos-contribution-slack.service` para conferir os
+protocolos confirmados e diagnosticar tentativas. O banco conserva pendências
+até o relay confirmar a aceitação pelo Slack. Se um envio falhar, os demais
+continuam e o protocolo é reagendado com um intervalo que dobra a partir de
+30 segundos, limitado a 30 minutos. Em uma atualização, reaplique
+`contribution-slack.sql` antes de substituir o script de envio. Uma
+interrupção entre a confirmação e a gravação local pode repetir o aviso com o
+mesmo protocolo.
+Durante uma migração de host, pare o timer na origem antes do backup final e
+ative-o no destino após restaurar o banco e assumir as escritas.
