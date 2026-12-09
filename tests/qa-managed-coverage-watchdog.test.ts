@@ -6,7 +6,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 
 const fixture=resolve('tests/fixtures/qa-managed-coverage-process.ts');
-const python=resolve('var/venv-pipeline/bin/python');
+const python=process.env.PIPELINE_PYTHON??'python3';
 const delay=(milliseconds:number)=>new Promise(resolve=>setTimeout(resolve,milliseconds));
 
 test('managed coverage watchdog contains the checker when its executor dies',async()=>{

@@ -27,3 +27,31 @@ test('context presentation pins navigation and exposes evidence without calling 
  assert.match(html,/aguarda conferência na fonte/);assert.match(html,/Vínculo requer validação/);assert.match(html,/publication=publication-1/);assert.match(html,/Página PDF 83/);assert.match(html,/primeiros 50/);
  assert.equal(renderToStaticMarkup(createElement(DocumentaryContext,{items:[],hasMore:false,publication:'p',sources:[]})),'');
 });
+
+test('a review flag on a documentary pointer is preserved when its target is displayed', async () => {
+  const blocks = [
+    {publication_status: 'extracted_candidate'},
+    {extraction_status: 'pending_documentary_review'},
+    {technical_validation_status: 'pending_literal_and_documentary_verification'},
+    {},
+  ].map((status, index) => ({
+    ...block, ...status, id: 'section-' + index,
+    context_for_item_id: item.id, context_for_code: item.code,
+  }));
+  const result = await documentaryContext({query: async (_sql, params) => {
+    const [publication, source, curriculum, uf, targetId, code] = params;
+    assert.equal(publication, 'test-edition');
+    return {rows: blocks.filter(entry => entry.source_id === source && entry.curriculum_id === curriculum
+      && entry.uf === uf && entry.context_for_item_id === targetId && entry.context_for_code === code)
+      .map(payload => ({payload}))};
+  }}, 'test-edition', item);
+  assert.deepEqual(result.items, blocks);
+  for (const [index, entry] of result.items.entries()) {
+    const html = renderToStaticMarkup(createElement(DocumentaryContext, {
+      items: [entry], hasMore: false, publication: 'test-edition', sources: [],
+    }));
+    assert.equal(html.includes('aguarda conferência na fonte'), index < 3);
+    assert.ok(html.includes('/aprendizagens/' + entry.id + '?publication=test-edition'));
+    assert.match(html, /Página PDF 83/);
+  }
+});

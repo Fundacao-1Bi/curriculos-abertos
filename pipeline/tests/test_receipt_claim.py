@@ -63,13 +63,13 @@ def helper_worker(root,run_id,index,mode,token):
             if name.startswith('journal-'):os._exit(77)
         claim._exclusive_write_at=crash_after_journal
     if mode=='directory_open_swap':
-        original_clone=claim._clone_exclusive_from_fd
-        def swap_created_directory(fd,parent,name):
-            original_clone(fd,parent,name)
+        original_reserve=claim._reserve_directory
+        def swap_created_directory(fd,parent,name,nonce):
+            original_reserve(fd,parent,name,nonce)
             if name==PLAN['publication']:
                 (root/PLAN['directory']).rename(root/(PLAN['directory']+'-moved'))
                 (root/'foreign').rename(root/PLAN['directory'])
-        claim._clone_exclusive_from_fd=swap_created_directory
+        claim._reserve_directory=swap_created_directory
     if mode in ('child_writer','child_crash'):
         from receipt_guarded_writer import write_claimed_receipt
         c=claim.ReceiptClaim(root,run_id,token,journal,PLAN,child_workspace=True)
@@ -123,13 +123,13 @@ def helper_worker(root,run_id,index,mode,token):
         except FileExistsError:return 0 if (root/final).read_bytes()==b'foreign' else 5
         return 6
     if mode=='manifest_source_swap':
-        original_clone=claim._clone_exclusive_from_fd
-        def swap_source(fd,directory_fd,name):
+        original_publish=claim._publish_manifest
+        def swap_source(fd,directory_fd,name,validated_bytes):
             path=root/temp
             path.rename(path.with_name(path.name+'-moved'))
             path.write_bytes(b'foreign')
-            original_clone(fd,directory_fd,name)
-        claim._clone_exclusive_from_fd=swap_source
+            original_publish(fd,directory_fd,name,validated_bytes)
+        claim._publish_manifest=swap_source
         c.commit_manifest()
         return 0 if (root/final).read_bytes()==payload else 7
     c.commit_manifest()
@@ -232,7 +232,6 @@ class ReceiptClaimTests(unittest.TestCase):
         p=self.spawn(0,'manifest_race');out=p.communicate(timeout=20);self.assertEqual(p.returncode,0,str(out))
         self.assertEqual((self.root/PLAN['manifest_path']).read_bytes(),b'foreign')
 
-    @unittest.skipUnless(sys.platform=='darwin','descriptor clone requires Darwin')
     def test_manifest_source_swap_cannot_publish_the_swapped_bytes(self):
         p=self.spawn(0,'manifest_source_swap');out=p.communicate(timeout=20)
         self.assertEqual(p.returncode,0,str(out))
@@ -279,7 +278,6 @@ class ReceiptClaimTests(unittest.TestCase):
         self.assertTrue((self.directory/'journal-0.json').exists())
         self.assertFalse((self.root/PLAN['manifest_path']).exists())
 
-    @unittest.skipUnless(sys.platform=='darwin','directory clone requires Darwin')
     def test_directory_swapped_before_open_is_rejected_without_writes(self):
         (self.root/'foreign').mkdir()
         p=self.spawn(0,'directory_open_swap');p.communicate(timeout=20)
@@ -304,7 +302,10 @@ class ReceiptClaimTests(unittest.TestCase):
         self.assertEqual(p.returncode,0,str(out))
         intent=json.loads((self.directory/'journal-0.json').read_text())
         self.assertEqual(intent['publication'],planned['publication'])
-        manifest=json.loads((self.root/planned['manifest_path']).read_text())
+        final=self.root/planned['manifest_path'];temporary=self.root/planned['manifest_temporary_path']
+        self.assertFalse(os.path.samefile(final,temporary))
+        temporary.write_bytes(b'changed after publication')
+        manifest=json.loads(final.read_text())
         self.assertEqual(manifest['id'],planned['publication'])
         self.assertEqual(manifest['parts'][0]['path'],planned['shards'][0]['path'])
 

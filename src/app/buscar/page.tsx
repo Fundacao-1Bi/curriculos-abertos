@@ -53,7 +53,7 @@ export default async function Search({ searchParams }: { searchParams: SearchPar
         <div className="result-summary">
           <h2>{format(result.total)} {result.total === 1 ? 'resultado' : 'resultados'}</h2>
           <div className={styles.actions}>
-            <Link href={url('/analises', fixed, { page: 1 })}>Ver gráficos</Link>
+            <Link href={url('/analises', fixed, { page: 1 })}>Consultar gráficos da busca</Link>
             <Link href={url('/downloads', fixed)}>Baixar registros</Link>
           </div>
         </div>
@@ -61,15 +61,15 @@ export default async function Search({ searchParams }: { searchParams: SearchPar
           {format(result.recordsTotal)} registros encontrados. Ocorrências estaduais vinculadas ao mesmo código da BNCC aparecem juntas.
         </p>}
         <div className={styles.controls}>
-          {!drilldown && <nav className={styles.modes} aria-label="Visualização dos resultados">
-            <Link href={url('/buscar', fixed, { page: 1 })} aria-current={!individual ? 'page' : undefined}>Por referência</Link>
-            <Link href={url('/buscar', fixed, { exibir: 'registros', page: 1 })} aria-current={individual ? 'page' : undefined}>Por registro</Link>
+          {!drilldown && <nav className={styles.modes} aria-label="Agrupamento dos resultados">
+            <Link href={url('/buscar', fixed, { page: 1 })} aria-current={!individual ? 'page' : undefined}>Agrupar por referência da BNCC</Link>
+            <Link href={url('/buscar', fixed, { exibir: 'registros', page: 1 })} aria-current={individual ? 'page' : undefined}>Listar cada registro</Link>
           </nav>}
           <div><ShareButton publication={result.publication} /></div>
         </div>
         {result.data.length ? <div className="learning-list">{result.data.map(({ item, linkedUfs }) =>
           <LearningCard key={item.id} item={item} publication={result.publication} query={displayQuery}>
-            {linkedUfs && <StateLinks linkedUfs={linkedUfs} nationalId={item.id} publication={result.publication} />}
+            {linkedUfs && item.code && <StateLinks linkedUfs={linkedUfs} nationalId={item.id} nationalCode={item.code} publication={result.publication} />}
           </LearningCard>
         )}</div> : <Empty publication={result.publication}>
           Tente outro termo ou retire um filtro. Alguns documentos estão disponíveis apenas em parte no catálogo.

@@ -34,12 +34,12 @@ export default async function Uf({ params, searchParams }: UfPageProps) {
   const missingPages = scope.data.some(entry => Number(entry.items_without_pdf_page) > 0);
 
   return <>
-    <Link className="back-link" href={url('/', { publication: fixed.publication })}>← Todos os estados</Link>
+    <Link className="back-link" href={url('/', { publication: fixed.publication })}><span aria-hidden="true">← </span>Todos os estados</Link>
     <header className="page-heading">
       <h1>{name}</h1>
-      <form className="hero-search" action="/buscar" role="search">
-        <label className="sr-only" htmlFor="uf-search">Buscar nos currículos de {name}</label>
-        <input type="search" id="uf-search" name="q" placeholder="Código, palavra ou trecho do currículo" />
+      <form className="catalogue-search" action="/buscar" role="search">
+        <label htmlFor="uf-search">Código, palavra ou trecho do currículo</label>
+        <input type="search" id="uf-search" name="q" />
         <input type="hidden" name="uf" value={uf} />
         <input type="hidden" name="publication" value={fixed.publication} />
         <button type="submit">Buscar</button>
@@ -55,7 +55,7 @@ export default async function Uf({ params, searchParams }: UfPageProps) {
       <div className="section-heading">
         <h2 id="uf-registros">Registros curriculares</h2>
         {items.data.length > 0 && <Link href={url('/buscar', fixed)}>
-          Ver {format(items.total)} {items.total === 1 ? 'registro' : 'registros'}
+          Consultar {format(items.total)} {items.total === 1 ? 'registro curricular' : 'registros curriculares'} ({name})
         </Link>}
       </div>
       {items.data.length ? <div className="learning-list">{items.data.map(item =>
@@ -66,7 +66,8 @@ export default async function Uf({ params, searchParams }: UfPageProps) {
     <section className="detail-block" aria-labelledby="uf-curriculos">
       <div className="section-heading">
         <h2 id="uf-curriculos">Currículos e referências</h2>
-        <Link href={url('/fontes', fixed)}>Ver {format(sources.total)} {sources.total === 1 ? 'fonte' : 'fontes'}</Link>
+        {sources.data.length > 0 ? <Link href={url('/fontes', fixed)}>Consultar {format(sources.total)} {sources.total === 1 ? 'fonte' : 'fontes'} ({name})</Link>
+          : <span>Nenhuma fonte nesta edição</span>}
       </div>
       {curricula.data.length ? <ul>{curricula.data.map(curriculum => {
         const description = [curriculum.issuer, curriculum.edition, ...curriculum.stages.map(label)].filter(Boolean).join(' · ');

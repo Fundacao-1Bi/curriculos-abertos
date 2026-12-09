@@ -77,6 +77,8 @@ def snapshot(request):
     prefix=f'var/jobs/{run}/receipt-template-'
     if not isinstance(template_path,str) or not template_path.startswith(prefix) or not re.fullmatch(r'[a-f0-9]{32}',template_path[len(prefix):]):raise SnapshotError('invalid private template path')
    elif template_path is not None:raise SnapshotError('unexpected legacy template path')
+   reservation_path=intent.get('reservation_path')
+   if reservation_path is not None and (not template_path or reservation_path!=template_path+'/reservation'):raise SnapshotError('invalid staged reservation path')
    matching=[]
    for p in processes:
     child,ready=p.get('child'),p.get('ready')
@@ -123,7 +125,16 @@ def snapshot(request):
     if template:
      if template['type']!='directory':raise SnapshotError('private template is not a directory')
      templatefd=open_dir(template_name,runfd)
-     if ident(templatefd)!=(template['dev'],template['ino']) or os.listdir(templatefd):raise SnapshotError('private template changed or is not empty')
+     info=os.fstat(templatefd);entries=os.listdir(templatefd)
+     if ident(templatefd)!=(template['dev'],template['ino']) or info.st_uid!=os.geteuid() or stat.S_IMODE(info.st_mode)!=0o700:raise SnapshotError('private template changed')
+     if entries:
+      if not reservation_path or entries!=['reservation']:raise SnapshotError('unplanned entries in private template')
+      staged=inspect_named(templatefd,'reservation')
+      if not staged or staged['type']!='directory':raise SnapshotError('invalid staged directory')
+      stagedfd=open_dir('reservation',templatefd); info=os.fstat(stagedfd)
+      if ident(stagedfd)!=(staged['dev'],staged['ino']) or info.st_uid!=os.geteuid() or stat.S_IMODE(info.st_mode)!=0o700 or os.listdir(stagedfd):raise SnapshotError('staged directory changed')
+      anchors.append((templatefd,'reservation',stagedfd))
+      output.append({'path':reservation_path,'publication':pub,'journal_sha256':journal_sha256,'plan_sha256':intent['plan_sha256'],'owner_pid':intent['owner_pid'],**staged})
      anchors.append((runfd,template_name,templatefd))
     output.append({'path':template_path,'publication':pub,'journal_sha256':journal_sha256,'plan_sha256':intent['plan_sha256'],'owner_pid':intent['owner_pid'],**(template or missing)})
    for path in [plan['directory'],*sorted(expected)]:

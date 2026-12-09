@@ -2,11 +2,12 @@
  * substitutes Docker and pg I/O; the copied watchdog substitutes its Docker
  * capacity and QA jobs probes; executor inventory/identity inputs are fake.
  * It does not exercise real Docker, PostgreSQL, or the retained fixture. */
+import { copyQaRuntime } from './fixtures/qa-runtime';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {statfsSync} from 'node:fs';
-import {cp,mkdtemp,mkdir,readFile,readdir,realpath,symlink,writeFile} from 'node:fs/promises';
+import {mkdtemp,mkdir,readFile,readdir,realpath,writeFile} from 'node:fs/promises';
 import {hostname,tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -18,9 +19,7 @@ for(const scenario of ['success','crash_after_intent','crash_after_stop'] as con
  const sourceHashes=Object.fromEntries(await Promise.all(['tests/qa-fixture-quarantine-integrated-synthetic.test.ts','scripts/qa-fixture-quarantine-child.ts','scripts/qa-fixture-observation.ts'].map(async path=>[path,createHash('sha256').update(await readFile(join(process.cwd(),path))).digest('hex')])));
  await writeFile(retention,JSON.stringify({owner:'qa-fixture-quarantine-integrated-synthetic.test.ts',purpose:`synthetic ${scenario} quarantine test`,state:'running',inputs:'synthetic fixtures and current scripts',source_hashes:sourceHashes,resources:[root],peak_budget_bytes:64*1024**2,disposition:'retain',review:'after quarantine test review'}),{flag:'wx',mode:0o600});
  try{
-  await cp(join(process.cwd(),'scripts'),join(root,'scripts'),{recursive:true});
-  await cp(join(process.cwd(),'package.json'),join(root,'package.json'));
-  await symlink(join(process.cwd(),'node_modules'),join(root,'node_modules'),'dir');
+  copyQaRuntime(process.cwd(), root);
   // Instrument the throwaway copy; the production sources are never changed.
   const childPath=join(root,'scripts/qa-fixture-quarantine-child.ts');let child=await readFile(childPath,'utf8');
   const pgImport="import pg from 'pg';",dockerCall="execFileSync('docker',args,";
@@ -69,8 +68,8 @@ for(const scenario of ['success','crash_after_intent','crash_after_stop'] as con
   if(scenario==='success'){const receipt=JSON.parse(await readFile(join(runDir,'quarantine-receipt.json'),'utf8'));assert.equal(receipt.reconciled,false);assert.equal(receipt.barrier_released,false);}
   const current=JSON.parse(await readFile(join(runDir,'retention.json'),'utf8'));assert.equal(current.status,scenario==='success'?'passed':'failed');
   assert.deepEqual(await readFile(join(root,'var/jobs',target,'retention.json')),original);
-  assert.equal(executor.list().find((r:any)=>r.id===target)?.status,'failed');
-  const pending=(executor as any).pendingRuns() as string[];assert.ok(pending.includes(target));if(scenario!=='success')assert.ok(pending.includes(run),'Interrupted quarantine must block new admission');
+  assert.equal(executor.list().find((r:{id:string})=>r.id===target)?.status,'failed');
+  const pending:string[]=executor.pendingRuns();assert.ok(pending.includes(target));if(scenario!=='success')assert.ok(pending.includes(run),'Interrupted quarantine must block new admission');
   for(const name of await readdir(join(root,'var/jobs',run))){const bytes=await readFile(join(root,'var/jobs',run,name),'utf8');assert.ok(!bytes.includes(password),'fixture credential leaked into receipt');}
   passed=true;
  }finally{await writeFile(retention,JSON.stringify({owner:'qa-fixture-quarantine-integrated-synthetic.test.ts',purpose:`synthetic ${scenario} quarantine test`,state:'retained',outcome:passed?'passed':'failed',inputs:'synthetic fixtures and current scripts',source_hashes:sourceHashes,temporary_hashes:temporaryHashes,resources:[root],peak_budget_bytes:64*1024**2,disposition:'retain',review:'after quarantine test review'}),{mode:0o600});}

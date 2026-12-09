@@ -16,7 +16,7 @@ export default async function Contribute({ searchParams }: { searchParams: Searc
 
   return <>
     <Heading title="Sugerir uma correção">
-      <p>Encontrou um erro no texto, um vínculo com a BNCC que precisa de revisão ou um documento que falta no catálogo? Envie sua sugestão.</p>
+      <p>Encontrou um erro no texto, uma relação incorreta com a Base Nacional Comum Curricular (BNCC) ou um documento que falta no catálogo? Envie sua sugestão.</p>
     </Heading>
     <ContributionForm recordUrl={typeof query.record_url === 'string' ? query.record_url : ''}/>
   </>;

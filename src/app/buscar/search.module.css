@@ -14,8 +14,8 @@
   font-size: .83rem;
 }
 .modes a { text-decoration: none; padding: .46rem .8rem; }
-.modes a[aria-current] { background: var(--ink); color: var(--white); }
-.modes a:focus-visible { outline-offset: -3px; }
+.modes a[aria-current] { background: var(--ink); color: var(--white); text-decoration: underline; text-underline-offset: .2em; }
+.modes a:focus-visible { outline-color: currentColor; outline-offset: -3px; }
 .context { color: var(--muted); font-size: .88rem; }
 .coverage { margin-top: .9rem; padding: 0; border: 0; }
 .coverage summary {
@@ -51,7 +51,7 @@
 }
 .states h4 { margin: 0 0 .5rem; font-size: .85rem; }
 .states ul { display: flex; flex-wrap: wrap; gap: .35rem; padding: 0; margin: 0; list-style: none; }
-.states li a, .states li abbr {
+.states li a, .states li .stateName {
   display: block;
   min-width: 2.5rem;
   text-align: center;
@@ -60,7 +60,7 @@
   font-size: .8rem;
 }
 .states li a { background: var(--white); font-weight: 700; }
-.states li abbr { border: 1px solid var(--line); text-decoration: none; }
+.states li .stateName { border: 1px solid var(--line); text-decoration: none; }
 .states p { font-size: .8rem; margin: .5rem 0 0; color: var(--muted); }
 .states > a { justify-self: start; }
 
@@ -72,6 +72,6 @@
 .related { background: #9992a7; }
 .absent { background: #d1d3c9; }
 .versionRow { display: flex; align-items: baseline; gap: .45rem; width: 100%; }
-.states .versionRow > abbr { border: 0; text-align: start; font-weight: 700; }
+.states .versionRow > .stateName { border: 0; text-align: start; font-weight: 700; }
 .versionLinks { display: flex; flex-wrap: wrap; gap: .35rem; min-width: 0; }
 .versionLinks a { overflow-wrap: anywhere; }

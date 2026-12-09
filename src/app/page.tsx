@@ -31,10 +31,10 @@ export default async function Home({ searchParams }: { searchParams: SearchParam
     <section className={styles.intro}>
       <div>
         <h1>Encontre uma aprendizagem</h1>
-        <p>Consulte a BNCC e os currículos dos estados e do Distrito Federal.</p>
-        <form className={styles.search} action="/buscar" role="search">
-          <label className="sr-only" htmlFor="home-search">Código, trecho ou tema</label>
-          <input id="home-search" name="q" type="search" placeholder="Código, trecho ou tema" />
+        <p>Consulte a Base Nacional Comum Curricular (BNCC) e os currículos dos estados e do Distrito Federal.</p>
+        <form className="catalogue-search" action="/buscar" role="search">
+          <label htmlFor="home-search">Código, trecho ou tema</label>
+          <input id="home-search" name="q" type="search" />
           <input type="hidden" name="publication" value={result.publication} />
           <button type="submit">Buscar</button>
         </form>

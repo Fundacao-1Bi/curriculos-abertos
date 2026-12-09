@@ -58,7 +58,7 @@ export default async function Sources({ searchParams }: { searchParams: SearchPa
           {excluded && <p>Esta fonte está catalogada. Seus registros estão fora desta edição.</p>}
           <div className="source-links">
             <SourceLinks source={source}/>
-            {!excluded && <Link href={url('/buscar', { publication, stage: query.stage, source_id: source.id })}>Ver registros desta fonte</Link>}
+            {!excluded && <Link href={url('/buscar', { publication, stage: query.stage, source_id: source.id })}>Consultar registros da fonte<span className="sr-only"> {source.title}</span></Link>}
           </div>
           <details className="source-provenance">
             <summary>Dados da fonte e condições de uso</summary>
@@ -76,7 +76,7 @@ export default async function Sources({ searchParams }: { searchParams: SearchPa
           </details>
         </article>;
       })}
-    </section> : <p className="empty">Nenhuma fonte encontrada. <Link href={url('/fontes', { publication })}>Ver todas as fontes</Link></p>}
+    </section> : <p className="empty">Nenhuma fonte encontrada. <Link href={url('/fontes', { publication })}>Consultar todas as fontes</Link></p>}
     {result.page && result.limit && <Pagination path="/fontes" query={fixed} total={result.total ?? data.length} page={result.page} limit={result.limit}/>}
   </>;
 }

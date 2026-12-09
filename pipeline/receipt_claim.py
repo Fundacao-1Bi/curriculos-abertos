@@ -116,12 +116,73 @@ def _clone_exclusive_from_fd(source_fd, directory_fd, name):
     os.fsync(directory_fd)
 
 
+def _reserve_directory(template_fd, directory_fd, name, nonce):
+    if sys.platform != 'linux':
+        return _clone_exclusive_from_fd(template_fd, directory_fd, name)
+    if not name or '/' in name or name in ('.', '..'):
+        raise ClaimError('unsafe reservation name')
+    try:
+        rename = ctypes.CDLL(None, use_errno=True).renameat2
+    except (OSError, AttributeError) as exc:
+        raise ClaimError('atomic directory reservation unavailable') from exc
+    rename.argtypes = [ctypes.c_int, ctypes.c_char_p, ctypes.c_int, ctypes.c_char_p, ctypes.c_uint]
+    rename.restype = ctypes.c_int
+
+    # Only the child moves. The run retains its journaled, private template.
+    os.mkdir('reservation', 0o700, dir_fd=template_fd)
+    os.fsync(template_fd)
+    staged = os.open('reservation', os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=template_fd)
+    try:
+        held = os.fstat(staged)
+        if held.st_uid != os.geteuid() or stat.S_IMODE(held.st_mode) != 0o700 or os.listdir(staged):
+            raise ClaimError('invalid staged directory')
+        _directory_nonce(staged, nonce)
+        os.fsync(staged)
+        if not os.path.samestat(held, os.stat('reservation', dir_fd=template_fd, follow_symlinks=False)):
+            raise ClaimError('staged directory changed')
+        rename_noreplace = 1
+        if rename(template_fd, b'reservation', directory_fd, os.fsencode(name), rename_noreplace):
+            code = ctypes.get_errno()
+            raise OSError(code, os.strerror(code), name)
+        if not os.path.samestat(held, os.stat(name, dir_fd=directory_fd, follow_symlinks=False)):
+            raise ClaimError('reserved directory changed')
+        os.fsync(directory_fd)
+        os.fsync(template_fd)
+    finally:
+        os.close(staged)
+
+
+def _publish_manifest(source_fd, directory_fd, name, validated_bytes):
+    if sys.platform != 'linux':
+        return _clone_exclusive_from_fd(source_fd, directory_fd, name)
+    if not name or '/' in name or name in ('.', '..') or not hasattr(os, 'O_TMPFILE'):
+        raise ClaimError('atomic descriptor publication unavailable')
+    # Stage independent bytes in an unnamed inode. linkat with AT_SYMLINK_FOLLOW
+    # on our procfs descriptor publishes them exclusively, also for normal users.
+    fd = os.open('.', os.O_TMPFILE | os.O_WRONLY, 0o600, dir_fd=directory_fd)
+    with os.fdopen(fd, 'wb') as stream:
+        stream.write(validated_bytes)
+        stream.flush()
+        os.fsync(fd)
+        os.link(f'/proc/self/fd/{fd}', name, dst_dir_fd=directory_fd, follow_symlinks=True)
+        os.fsync(directory_fd)
+
+
 def _directory_nonce(fd, value=None):
     """Write/read a private directory identity marker, copied by APFS clone.
 
     This marker prevents accidental directory substitution by a cooperating
     session. It is not an authentication boundary against the same UID.
     """
+    if sys.platform == 'linux':
+        attribute = 'user.org.curriculos.receipt-claim'
+        if value is not None:
+            os.setxattr(fd, attribute, value, os.XATTR_CREATE)
+            return None
+        nonce = os.getxattr(fd, attribute)
+        if len(nonce) != 32:
+            raise ClaimError('directory claim marker missing or invalid')
+        return nonce
     if sys.platform != 'darwin':
         raise ClaimError('atomic directory reservation unavailable')
     libc=ctypes.CDLL(None,use_errno=True)
@@ -281,6 +342,8 @@ class ReceiptClaim:
                 'directory':plan['directory'],'paths':sorted(self.paths),'owner_pid':os.getpid(),
                 'template_path':template_path,
                 'plan_json':plan_json,'plan_sha256':hashlib.sha256(plan_json.encode()).hexdigest()}
+        if sys.platform == 'linux':
+            intent['reservation_path'] = template_path + '/reservation'
         if self.child_workspace:
             info=os.fstat(self.child_workspace.fd)
             intent.update(schema='curriculos/receipt-intent-v4', workspace={'path':f'var/jobs/{run_id}/receipt-workspace',
@@ -300,7 +363,7 @@ class ReceiptClaim:
         _directory_nonce(template_fd,self.directory_nonce)
         os.fsync(template_fd)
         try:
-            _clone_exclusive_from_fd(template_fd,self.bundles_fd,self.directory.name)
+            _reserve_directory(template_fd,self.bundles_fd,self.directory.name,self.directory_nonce)
         except FileExistsError as exc:
             raise ClaimError('publication directory collision') from exc
         self.directory_fd=self._open_directory(self.directory.name,flags,self.bundles_fd)
@@ -565,7 +628,7 @@ class ReceiptClaim:
             for chunk in iter(lambda:validated.read(1048576),b''):current.update(chunk)
             if current.hexdigest()!=expected:
                 raise ClaimError('manifest changed before descriptor publication')
-            _clone_exclusive_from_fd(validated.fileno(),self.bundles_fd,Path(final).name)
+            _publish_manifest(validated.fileno(),self.bundles_fd,Path(final).name,manifest_bytes)
         with os.fdopen(os.open(Path(final).name,os.O_RDONLY | getattr(os,'O_NOFOLLOW',0),dir_fd=self.bundles_fd),'rb') as published:
             result=hashlib.sha256()
             for chunk in iter(lambda:published.read(1048576),b''):result.update(chunk)

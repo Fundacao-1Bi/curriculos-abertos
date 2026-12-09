@@ -37,7 +37,7 @@ function VersionRecords({ state, publication }: { state: LinkedState; publicatio
       <h3>{heading}</h3>
       <ul>{records.map(record => <li key={record.id}>
         <Link href={url('/aprendizagens/' + encodeURIComponent(record.id), { publication })}>
-          {record.code ?? 'Registro sem código'}
+          {record.code ?? 'Registro sem código'}<span className="sr-only"> — {state.uf}</span>
         </Link>
         <span className="muted"> · {record.status ? relationStatus[record.status] : 'Identificação pelo código estadual'}</span>
         {record.text?.trim() && <p className="official-text">{record.text}</p>}
@@ -79,7 +79,7 @@ export default async function Panorama({ params, searchParams }: PanoramaPagePro
   const versionsByUf = new Map(states.map(state => [state.uf, state]));
 
   return <>
-    <Link className="back-link" href={url('/aprendizagens/' + encodeURIComponent(id), fixed)}>← Voltar ao texto da BNCC</Link>
+    <Link className="back-link" href={url('/aprendizagens/' + encodeURIComponent(id), fixed)}><span aria-hidden="true">← </span>Voltar ao texto da BNCC</Link>
     <Heading eyebrow="BNCC nos currículos estaduais" title={string(national.code, 'Referência nacional')}><p>{national.text}</p></Heading>
     <div className="toolbar">
       <ShareButton publication={result.publication} /><PrintButton />
@@ -88,7 +88,7 @@ export default async function Panorama({ params, searchParams }: PanoramaPagePro
       <div className="section-heading">
         <h2>{compareVersions ? 'Versões nas 27 UFs' : 'Vínculos nas 27 UFs'}</h2>
         <p>{compareVersions
-          ? 'A classificação reúne os registros desta edição. Abra uma UF para comparar códigos e enunciados e consultar a fonte de cada registro.'
+          ? 'A classificação reúne os registros desta edição. Selecione um estado ou o Distrito Federal para comparar os textos e consultar suas fontes.'
           : 'A lista reúne os textos que o catálogo relaciona a esta referência da BNCC. Cada UF indica como o vínculo foi identificado.'}</p>
       </div>
       {types.size > 0 && <form method="get" className="toolbar">
@@ -116,7 +116,7 @@ export default async function Panorama({ params, searchParams }: PanoramaPagePro
             <DataTable data={uf.relations} caption={'Vínculos de ' + uf.name}
               columns={['relation_type', 'origin', 'pedagogical_review_status', 'publication_status']} />
           </div></details>}
-          {count > items.length && <p><Link href={url('/buscar', { ...fixed, uf: uf.uf, national_id: id, q: undefined })}>Ver todos os {format(count)} registros</Link></p>}
+          {count > items.length && <p><Link href={url('/buscar', { ...fixed, uf: uf.uf, national_id: id, q: undefined })}>Consultar {format(count)} registros ({uf.name})</Link></p>}
         </>;
         return <details id={'uf-' + uf.uf} key={uf.uf}>
           <summary>{uf.name} <span className="muted">· {compareVersions ? stateVersionLabels[stateVersionCategory(version)] : status}

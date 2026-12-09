@@ -36,7 +36,7 @@ export default async function Compare({ searchParams }: { searchParams: SearchPa
   })));
 
   return <>
-    <Heading title="Comparar currículos"><p>Escolha duas ou três UFs para ler seus textos lado a lado.</p></Heading>
+    <Heading title="Comparar currículos"><p>Escolha duas ou três unidades federativas (UFs) para comparar os textos dos currículos.</p></Heading>
     <CompareControls key={comparisonViewKey} query={query} publication={fixed.publication}
       curricula={rows(curricula.data).map(c => ({ id: String(c.id), uf: String(c.uf), title: string(c.title), edition: c.edition ? String(c.edition) : null }))} />
     {selected.length !== ufs.length && <p role="alert" className="notice">Escolha UFs diferentes para comparar.</p>}
@@ -57,7 +57,7 @@ export default async function Compare({ searchParams }: { searchParams: SearchPa
               {items.length ? items.map(item =>
                 <LearningCard key={String(item.id)} item={item} publication={result.publication} query={columnQuery} />
               ) : <Empty publication={result.publication}>A busca não encontrou registros desta UF com os filtros selecionados.</Empty>}
-              {total > items.length && <Link href={url('/buscar', { ...columnQuery, page: 1 })}>Ver todos os registros de {string(column.uf)}</Link>}
+              {total > items.length && <Link href={url('/buscar', { ...columnQuery, page: 1 })}>Consultar todos os registros de {string(column.uf)}</Link>}
             </section>;
           })}
         </div>
@@ -70,7 +70,7 @@ export default async function Compare({ searchParams }: { searchParams: SearchPa
             const item = national.get(id);
             return <details key={id}><summary>{item?.code || item?.text || id} · {string(ref.ufs)}</summary><div>
               {item?.code && <p>{item.text}</p>}
-              <Link href={url('/panorama/' + encodeURIComponent(id), { publication: result.publication })}>Ver vínculos por UF</Link>
+              <Link href={url('/panorama/' + encodeURIComponent(id), { publication: result.publication })}>Consultar vínculos por UF<span className="sr-only"> de {item?.code || item?.text || id}</span></Link>
             </div></details>;
           })}
         </> : <p className="muted">Os registros exibidos não têm referências da BNCC em comum no catálogo.</p>}

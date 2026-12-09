@@ -15,5 +15,5 @@ export function FilterClear({href}:{href:string}) {
     else control.value='';
    }else if(control instanceof HTMLSelectElement)control.selectedIndex=0;
   }
- }}>Limpar</Link>;
+ }}>Limpar filtros</Link>;
 }

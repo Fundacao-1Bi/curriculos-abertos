@@ -1,5 +1,7 @@
 import Link from 'next/link';
 
+export const metadata = { title: 'Página não encontrada' };
+
 export default function NotFound() {
   return <div className="error-message">
     <h1>Página não encontrada</h1>

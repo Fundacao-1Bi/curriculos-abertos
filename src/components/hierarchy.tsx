@@ -4,7 +4,7 @@ import {useMemo,useState} from 'react';
 export interface HierarchyNode {id:string;parent_id:string|null;code:string|null;text:string;kind:string;child_count:number;learning_child_count:number;source_number?:string|number|null;source_order?:string|number|null;evidence?:{page:number|null;bbox?:number[]}[];}
 const normalize=(s:string)=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR');
 const names:Record<string,string>={competencia_geral:'Competência geral',competencia_especifica:'Competência específica',direito_aprendizagem:'Direito de aprendizagem',campo_experiencia:'Campo de experiências',area_conhecimento:'Área',componente_curricular:'Componente',grupo_etario:'Grupo etário',unidade_tematica:'Unidade temática',objeto_conhecimento:'Objeto de conhecimento',campo_atuacao:'Campo de atuação',pratica_linguagem:'Prática de linguagem',eixo:'Eixo',etapa:'Etapa'};
-export function HierarchyExplorer({nodes,publication,curriculum}:{nodes:HierarchyNode[];publication:string;curriculum:string}){
+export function HierarchyExplorer({nodes,publication,curriculum,nested = false}:{nodes:HierarchyNode[];publication:string;curriculum:string;nested?:boolean}){
  const [query,setQuery]=useState('');
  const structure=useMemo(()=>{
   const index=new Map(nodes.map(node=>[node.id,node]));const children=new Map<string,HierarchyNode[]>();
@@ -37,8 +37,9 @@ export function HierarchyExplorer({nodes,publication,curriculum}:{nodes:Hierarch
   </li>;
  }
 
+ const Title = nested ? 'h3' : 'h2';
  return <section className="document-hierarchy" aria-labelledby="hierarquia-documental">
-  <h3 id="hierarquia-documental">Sumário disponível</h3>
+  <Title id="hierarquia-documental">Sumário do documento</Title>
   <label>Buscar na estrutura<input type="search" value={query} onChange={event => setQuery(event.target.value)}
    placeholder="Ex.: números, leitura" /></label>
   <p role="status">{query.trim() && (structure.matches.size === 1 ? '1 seção encontrada' : structure.matches.size.toLocaleString('pt-BR') + ' seções encontradas')}</p>

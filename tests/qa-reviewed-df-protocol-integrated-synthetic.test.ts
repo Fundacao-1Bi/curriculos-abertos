@@ -1,15 +1,16 @@
 /** Synthetic integration: planner, copier, worker protocol, claim and writer.
  * Pins, source authentication and payload preparation are replaced; Docker
  * probes are mocked. No real QA, database or national data is exercised. */
+import { copyQaRuntime, qaRuntimeFiles } from './fixtures/qa-runtime';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {cpSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,realpathSync,statfsSync,symlinkSync,writeFileSync} from 'node:fs';
+import {existsSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,realpathSync,statfsSync,symlinkSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {DF_BASE,DF_BASE_SHA,DF_PLAN,DF_BINDING,DF_DRAFT,DF_FIXED,DF_PDF,DF_PDF_SHA} from '../scripts/qa-reviewed-df-plan';
-import type {QaRun} from '../scripts/qa-executor';
+import type {QaResource,QaRun} from '../scripts/qa-executor';
 
 const project=realpathSync(process.cwd()), gib=1024**3;
 const sha=(b:Buffer|string)=>createHash('sha256').update(b).digest('hex');
@@ -19,17 +20,15 @@ test('DF planner, copier and synthetic worker protocol run under lease and watch
  const root=realpathSync(mkdtempSync(join(tmpdir(),'qa-df-protocol-integrated-'))), retention=join(root,'fixture-retention.json');
  const sourceScript=readFileSync(join(project,'scripts/qa-reviewed-df-plan.ts'));
  const files=(dir:string):string[]=>readdirSync(join(project,dir),{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(join(dir,e.name)):e.isFile()?[join(dir,e.name)]:[]).sort();
- const sourceInputs=files('scripts').map(path=>({path,sha256:sha(readFileSync(join(project,path)))}));
+ const sourceInputs=[...files('scripts'),...qaRuntimeFiles].map(path=>({path,sha256:sha(readFileSync(join(project,path)))}));
  const pipelineInputs=readdirSync(join(project,'pipeline')).filter(name=>name.endsWith('.py')).sort().map(name=>({path:`pipeline/${name}`,sha256:sha(readFileSync(join(project,'pipeline',name)))}));
  const schemaHash=sha(readFileSync(join(project,'data/schema/1.1.0.json'))),driverHash=sha(readFileSync(join(project,'tests/fixtures/reviewed_df_protocol_fixture.py')));
  let runDirectory='',passed=false;
- const save=(status:string)=>writeFileSync(retention,JSON.stringify({owner:'qa-reviewed-df-protocol-integrated-synthetic.test.ts',purpose:'Test real DF planner copier worker claim writer and validation with synthetic inputs',scenario,root,runDirectory,status,source_test_sha256:sha(readFileSync(join(project,'tests/qa-reviewed-df-protocol-integrated-synthetic.test.ts'))),source_planner_sha256:sha(sourceScript),source_inputs:sourceInputs,pipeline_inputs:pipelineInputs,schema_sha256:schemaHash,driver_sha256:driverHash,temporary_script_hashes:Object.fromEntries(['qa-executor.ts','qa-command-watchdog.py','qa-reviewed-df-plan.ts','qa-reviewed-copy-child.ts'].flatMap(name=>{const path=join(root,'scripts',name);return existsSync(path)?[[name,sha(readFileSync(path))]]:[]})),synthetic_inputs:'Deterministic controls and bytes declared in test; no national inputs',dependency_note:'node_modules and Python virtual environment shared via symlink; not an isolated dependency proof',resources:['scripts','pipeline','data','docs','var/jobs','node_modules and venv symlinks'],budget:{required_free_bytes:24*gib,reserve_bytes:20*gib},decision:'retain',review:'Review before cleanup'},null,2));
+ const save=(status:string)=>writeFileSync(retention,JSON.stringify({owner:'qa-reviewed-df-protocol-integrated-synthetic.test.ts',purpose:'Test real DF planner copier worker claim writer and validation with synthetic inputs',scenario,root,runDirectory,status,source_test_sha256:sha(readFileSync(join(project,'tests/qa-reviewed-df-protocol-integrated-synthetic.test.ts'))),source_planner_sha256:sha(sourceScript),source_inputs:sourceInputs,pipeline_inputs:pipelineInputs,schema_sha256:schemaHash,driver_sha256:driverHash,temporary_script_hashes:Object.fromEntries(['qa-executor.ts','qa-command-watchdog.py','qa-reviewed-df-plan.ts','qa-reviewed-copy-child.ts'].flatMap(name=>{const path=join(root,'scripts',name);return existsSync(path)?[[name,sha(readFileSync(path))]]:[]})),synthetic_inputs:'Deterministic controls and bytes declared in test; no national inputs',dependency_note:'node_modules and Python virtual environment shared via symlink; not an isolated dependency proof',resources:['scripts',...qaRuntimeFiles,'pipeline','data','docs','var/jobs','node_modules and venv symlinks'],budget:{required_free_bytes:24*gib,reserve_bytes:20*gib},decision:'retain',review:'Review before cleanup'},null,2));
  save('preparing');
  try{
-  cpSync(join(project,'scripts'),join(root,'scripts'),{recursive:true});
-  for(const input of sourceInputs)assert.equal(sha(readFileSync(join(root,input.path))),input.sha256,'Script changed during fixture copy');
-  cpSync(join(project,'package.json'),join(root,'package.json'));
-  symlinkSync(join(project,'node_modules'),join(root,'node_modules'),'dir');
+  copyQaRuntime(project, root);
+  for(const input of sourceInputs)assert.equal(sha(readFileSync(join(root,input.path))),input.sha256,'QA runtime input changed during fixture copy');
   const wd=join(root,'scripts/qa-command-watchdog.py');let watchdog=readFileSync(wd,'utf8');
   const entry="if __name__ == '__main__':";assert.equal(watchdog.split(entry).length,2);
   watchdog=watchdog.replace(entry,"docker_free = lambda *args: 100 * 1024**3\nhost_receipt_jobs_idle = lambda *args: True\n\n"+entry);writeFileSync(wd,watchdog);
@@ -86,10 +85,11 @@ test('DF planner, copier and synthetic worker protocol run under lease and watch
   assert.equal(ledger.status,'passed');
   assert.match(ledger.inputs.reviewed_df_verified_plan_sha256,/^[a-f0-9]{64}$/);
   const receipts=readdirSync(runDirectory).filter(name=>/^command-.*\.result\.json$/.test(name));assert.equal(receipts.length,4);
-  const proofs=receipts.map(name=>JSON.parse(readFileSync(join(runDirectory,name),'utf8')));
-  assert.equal(proofs.filter((p:any)=>p.reason==='command_completed'&&p.exit_code===0).length,4);
-  const copies=ledger.resources.filter((r:any)=>r.kind==='reviewed-input-file');assert.ok(copies.length>0);
-  assert.ok(copies.every((r:any)=>r.status==='retained'));
+  const proofs:{reason:string;exit_code:number|null}[]=receipts.map(name=>JSON.parse(readFileSync(join(runDirectory,name),'utf8')));
+  assert.equal(proofs.filter(p=>p.reason==='command_completed'&&p.exit_code===0).length,4);
+  const resources:QaResource[]=ledger.resources;
+  const copies=resources.filter(r=>r.kind==='reviewed-input-file');assert.ok(copies.length>0);
+  assert.ok(copies.every(r=>r.status==='retained'));
   passed=true;
  }finally{
   save(passed?'passed':'failed');assert.ok(existsSync(retention)&&lstatSync(root).isDirectory());

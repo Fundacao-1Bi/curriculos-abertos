@@ -1,6 +1,7 @@
+import { copyQaRuntime } from './fixtures/qa-runtime';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cp,mkdtemp,readFile,readdir,realpath,rm,symlink,writeFile} from 'node:fs/promises';
+import {mkdtemp,readFile,readdir,realpath,rm,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 import {statfsSync} from 'node:fs';
@@ -14,9 +15,7 @@ import {barrierReadLeaseAuthority} from '../scripts/qa-barrier-recovery-authorit
 test('real recovery child rejects a generic lease with forged recovery inputs',async()=>{
  const root=await realpath(await mkdtemp(join(tmpdir(),'qa-real-recovery-child-')));
  try{
-  await cp(join(process.cwd(),'scripts'),join(root,'scripts'),{recursive:true});
-  await cp(join(process.cwd(),'package.json'),join(root,'package.json'));
-  await symlink(join(process.cwd(),'node_modules'),join(root,'node_modules'),'dir');
+  copyQaRuntime(process.cwd(), root);
   const executor=new QaExecutor({root,probes:{inventory:()=>({synthetic:true}),snapshot:()=>{const s=statfsSync(root);return{host_free_bytes:s.bavail*s.bsize,projects:[]};}}});
   let token='',directory='';
   await assert.rejects(()=>executor.run({kind:'tests',purpose:'Synthetic real-child watchdog authentication',requiresDocker:false},async qa=>{
@@ -34,9 +33,7 @@ test('real recovery child rejects a generic lease with forged recovery inputs',a
 test('real recovery child accepts a simulated bound lease under watchdog before rejecting a missing target',async()=>{
  const root=await realpath(await mkdtemp(join(tmpdir(),'qa-bound-recovery-child-')));
  try{
-  await cp(join(process.cwd(),'scripts'),join(root,'scripts'),{recursive:true});
-  await cp(join(process.cwd(),'package.json'),join(root,'package.json'));
-  await symlink(join(process.cwd(),'node_modules'),join(root,'node_modules'),'dir');
+  copyQaRuntime(process.cwd(), root);
   const executor=new QaExecutor({root,probes:{inventory:()=>({synthetic:true}),snapshot:()=>{const s=statfsSync(root);return{host_free_bytes:s.bavail*s.bsize,projects:[]};}}});
   let token='',directory='';
   await assert.rejects(()=>executor.run({kind:'tests',purpose:'Synthetic bound-child watchdog authentication',requiresDocker:false},async qa=>{

@@ -8,19 +8,27 @@ function publicationHref(path: string, publication: string | null) {
   return path + '?' + new URLSearchParams({ publication });
 }
 
+const analysisLabel = 'Gráficos do catálogo';
 const navigation = [
   ['/buscar', 'Buscar'],
   ['/comparar', 'Comparar'],
-  ['/analises', 'Gráficos'],
+  ['/analises', analysisLabel],
   ['/fontes', 'Fontes'],
   ['/desenvolvedores', 'Dados e API'],
+];
+
+const footerLinks = [
+  ['/analises', analysisLabel],
+  ['/publicacoes', 'Edições do catálogo'],
+  ['/downloads', 'Baixar dados'],
+  ['/contribuir', 'Sugerir uma correção'],
 ];
 
 export function GlobalHeaderContent({ name, publication, pathname }: {
   name: string; publication: string | null; pathname?: string;
 }) {
   return <header className="site-header"><div className="header-inner">
-    <Link href={publicationHref('/', publication)} className="brand">{name}</Link>
+    <Link href={publicationHref('/', publication)} className="brand" aria-current={pathname === '/' ? 'page' : undefined}>{name}</Link>
     <nav aria-label="Navegação principal">
       {navigation.map(([path, title]) => <Link key={path} href={publicationHref(path, publication)}
         aria-current={path === pathname ? 'page' : undefined}>{title}</Link>)}
@@ -28,11 +36,10 @@ export function GlobalHeaderContent({ name, publication, pathname }: {
   </div></header>;
 }
 
-export function GlobalFooterContent({ name, publication }: { name: string; publication: string | null }) {
-  const href = (path: string) => publicationHref(path, publication);
+export function GlobalFooterContent({ name, publication, pathname }: { name: string; publication: string | null; pathname?: string }) {
   return <footer className="site-footer">
     <div className="footer-identity">
-      <Link href={href('/')} className="footer-name">{name}</Link>
+      <Link href={publicationHref('/', publication)} className="footer-name" aria-current={pathname === '/' ? 'page' : undefined}>{name}</Link>
       <a className="footer-maintainer" href="https://www.fundacao1bi.com.br/">
         <span>Mantenedora</span>
         {/* eslint-disable-next-line @next/next/no-img-element -- Local logo already optimized for its display size. */}
@@ -40,10 +47,8 @@ export function GlobalFooterContent({ name, publication }: { name: string; publi
       </a>
     </div>
     <nav aria-label="Navegação complementar">
-      <Link href={href('/analises')}>Dados do catálogo</Link>
-      <Link href={href('/publicacoes')}>Edições do catálogo</Link>
-      <Link href={href('/downloads')}>Baixar dados</Link>
-      <Link href={href('/contribuir')}>Sugerir uma correção</Link>
+      {footerLinks.map(([path, title]) => <Link key={path} href={publicationHref(path, publication)}
+        aria-current={path === pathname ? 'page' : undefined}>{title}</Link>)}
     </nav>
   </footer>;
 }
@@ -53,7 +58,7 @@ export function GlobalHeader({ name }: { name: string }) {
 }
 
 export function GlobalFooter({ name }: { name: string }) {
-  return <GlobalFooterContent name={name} publication={useSearchParams().get('publication')} />;
+  return <GlobalFooterContent name={name} publication={useSearchParams().get('publication')} pathname={usePathname()} />;
 }
 
 // A static fallback cannot pin navigation links to the requested edition.

@@ -17,7 +17,15 @@ form.toolbar :is(input:not([type="hidden"]), select), form.toolbar > :is(button,
 form.toolbar > a { display: inline-flex; align-items: center; }
 .toolbar .action-message:empty, .export-action > [role="status"]:empty { position: absolute; }
 .error-message h1 { margin-bottom: 1rem; }
-.learning-meta > span + span::before { content: '·'; margin-right: .6rem; }
+.learning-meta > span + span::before {
+  content: '';
+  display: inline-block;
+  width: .2em;
+  height: .2em;
+  margin: 0 .6rem .2em 0;
+  border-radius: 50%;
+  background: currentColor;
+}
 @media (max-width: 700px) {
   .site-header nav { flex-wrap: wrap; white-space: normal; overflow: visible; gap: .55rem 1rem; }
   .site-footer nav { align-items: flex-start; flex-direction: column; }
@@ -31,4 +39,63 @@ form.toolbar > a { display: inline-flex; align-items: center; }
 .hero-search { max-width: 45rem; }
 .hero-search button { flex-shrink: 0; }
 .learning-card h3.uncoded-title { max-width: 75ch; font: 1.1rem/1.6 var(--serif); white-space: pre-wrap; overflow-wrap: anywhere; }
-.uncoded-title a { text-decoration-color: var(--line); }
+.uncoded-title a { text-decoration-color: currentColor; }
+
+:root { --control-border: #6a796b; }
+input, select, textarea, .button.secondary { border-color: var(--control-border); }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+.skip-link { top: .5rem; max-width: calc(100% - 2rem); }
+.skip-link:hover { color: white; }
+
+.catalogue-search { display: grid; grid-template-columns: minmax(0, 1fr) auto; max-width: 42rem; }
+.page-heading .catalogue-search { margin-top: 1.5rem; }
+.catalogue-search label { grid-column: 1 / -1; margin-bottom: .35rem; }
+.catalogue-search input {
+  min-width: 0;
+  padding: .9rem 1rem;
+  border-color: var(--ink);
+  border-radius: 3px 0 0 3px;
+}
+.catalogue-search button { border-radius: 0 3px 3px 0; padding-inline: 1.6rem; }
+@media (max-width: 450px) {
+  .catalogue-search { grid-template-columns: minmax(0, 1fr); gap: .45rem; }
+  .catalogue-search label { margin-bottom: 0; }
+  .catalogue-search input, .catalogue-search button { border-radius: 3px; }
+}
+
+@media screen {
+  main, .site-header, .site-footer { overflow-wrap: anywhere; }
+  .header-inner, .site-header nav { flex-wrap: wrap; }
+  .site-header nav a, .site-footer nav a, .pagination a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 1.75rem;
+  }
+  summary, .checkbox-label { min-height: 1.75rem; }
+  .footer-maintainer span { text-decoration: underline; }
+  .action-message, .checksum, .site-footer .footer-note { font-size: .8125rem; }
+  .compare-controls > *, .filters > *, .two-column > * { min-width: 0; }
+  .pagination > div { flex-wrap: wrap; }
+}
+
+@media screen and (max-width: 1000px) {
+  .compare-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16.25rem), 1fr));
+    overflow: visible;
+  }
+}
+
+@media screen and (max-width: 700px) {
+  .compare-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media screen and (max-width: 400px) {
+  .filters, .filters.compact, .metadata-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (forced-colors: active) {
+  :focus-visible { outline-color: Highlight; }
+  .button { border-color: ButtonText; }
+  .skip-link { border: 1px solid LinkText; }
+  .loading-bar span, .bar-track > span { background: CanvasText; }
+}

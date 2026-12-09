@@ -29,6 +29,16 @@ test('consulta integrada, fontes, 27 UFs, filtros, comparação e acessibilidade
  await page.getByRole('combobox',{name:'Terceira UF (opcional)',exact:true}).selectOption('PR');
  await page.getByRole('button',{name:/Comparar currículos/}).click();
  await expect(page.locator('.compare-column')).toHaveCount(3);
+ if (testInfo.project.name === 'mobile') {
+  await page.setViewportSize({ width: 320, height: 800 });
+  const columns = page.locator('.compare-column');
+  for (const column of await columns.all()) {
+   const bounds = await column.boundingBox();
+   expect(bounds).not.toBeNull();
+   expect(bounds!.x).toBeGreaterThanOrEqual(0);
+   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(321);
+  }
+ }
  await page.goto('/analises?publication='+encodeURIComponent(found.publication));
  await expect(page.getByRole('heading',{level:1,name:'Dados do catálogo'})).toBeVisible();
  const count=Intl.NumberFormat('pt-BR').format(found.total);
@@ -38,11 +48,13 @@ test('consulta integrada, fontes, 27 UFs, filtros, comparação e acessibilidade
  }
  await page.goto('/buscar?uf=SP&stage=EF&publication='+encodeURIComponent(found.publication));
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),'Sem overflow horizontal global').toBeTruthy();
- const a11y=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa']).analyze();
+ const a11y=await new AxeBuilder({page}).withTags(['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22a','wcag22aa']).analyze();
  expect(a11y.violations.map(v=>({id:v.id,impact:v.impact,description:v.description,nodes:v.nodes.map(n=>n.target)}))).toEqual([]);
  await page.goto('/?publication='+encodeURIComponent(found.publication));await expect(page.getByRole('region',{name:'Currículos por estado'}).locator('a[href^="/ufs/"]')).toHaveCount(27);
- await page.keyboard.press('Tab');expect(await page.evaluate(()=>document.activeElement?.tagName)).toBe('A');
- await page.getByRole('heading',{level:1}).click();
+ await page.keyboard.press('Tab');
+ await expect(page.getByRole('link', {name: 'Pular para o conteúdo'})).toBeFocused();
+ await page.keyboard.press('Enter');
+ await expect(page.getByRole('main')).toBeFocused();
  expect(errors).toEqual([]);
  await mkdir('docs/evidence/screenshots',{recursive:true});await page.screenshot({path:`docs/evidence/screenshots/home-${testInfo.project.name}.png`,fullPage:true});
 });

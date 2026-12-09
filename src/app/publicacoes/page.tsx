@@ -23,18 +23,21 @@ export default async function Publications({ searchParams }: { searchParams: Sea
     {rows(result.data).map(p => {
       const edition = { publication: String(p.id) };
       const changes = rows(p.changelog).map(change => change.description ?? change.reason).filter((value): value is string => typeof value === 'string' && value.length > 0);
-      const created = p.created_at instanceof Date ? p.created_at.toISOString() : p.created_at;
-      return <article className="detail-block" id={'edicao-' + edition.publication} key={edition.publication}>
-        <h2>Edição de {date(created)}</h2>
+      const editionDate = p.created_at instanceof Date
+        ? p.created_at.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'medium' })
+        : date(p.created_at);
+      const editionContext = <span className="sr-only"> de {editionDate}</span>;
+      return <article className="detail-block" key={edition.publication}>
+        <h2 id={'edicao-' + edition.publication} tabIndex={-1}>Edição de {editionDate}</h2>
         <p>{query.publication === edition.publication && <strong>Edição selecionada · </strong>}{p.is_default ? 'Edição padrão · ' : ''}<code>{edition.publication}</code></p>
         <p>{format(p.item_count)} registros · {format(p.source_count)} fontes · {format(p.relation_count)} relações</p>
         <div className="toolbar">
-          <Link className="button" href={url('/buscar', edition)}>Consultar edição</Link>
-          <Link href={url('/downloads', edition)}>Baixar dados</Link>
-          <Link href={url('/analises', edition)}>Ver cobertura</Link>
+          <Link className="button" href={url('/buscar', edition)}>Buscar nesta edição{editionContext}</Link>
+          <Link href={url('/downloads', edition)}>Baixar dados da edição{editionContext}</Link>
+          <Link href={url('/analises', edition)}>Consultar cobertura da edição{editionContext}</Link>
         </div>
         <details>
-          <summary>Histórico e informações da edição</summary>
+          <summary>Histórico e informações da edição{editionContext}</summary>
           {changes.length > 0 && <ul>{changes.map((description, i) => <li key={i}>{description}</li>)}</ul>}
           <dl className="metadata-grid">
             <div><dt>Esquema dos dados</dt><dd>{String(p.schema_version)}</dd></div>

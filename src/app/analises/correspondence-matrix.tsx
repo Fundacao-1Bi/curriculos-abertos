@@ -42,47 +42,30 @@ export function CorrespondenceMatrix({ rows, query, versions }: {
         hasVersionEntry: Boolean(entry),
       };
     });
-    return {item, states};
+    const panorama = url('/panorama/' + encodeURIComponent(item.id), destination);
+    return {item, states, panorama};
   });
 
   return <>
-    <ul className={styles.legend} aria-label="Legenda da comparação">
+    <ul className={styles.legend} role="list" aria-label="Legenda da comparação">
       {Object.entries(marks).map(([key, mark]) => <li key={key}>
         <span aria-hidden="true" className={mark.tone}>{mark.symbol}</span>{mark.name}
       </li>)}
     </ul>
-    <div className={styles.matrixScroll} tabIndex={0} role="region" aria-label="Comparação da BNCC nas 27 UFs">
-      <table className={styles.matrix}>
-        <caption className="sr-only">{caption}</caption>
-        <thead><tr><th scope="col">Aprendizagem</th>
-          {rows[0].ufs.map(state => <th key={state.uf} scope="col"><abbr title={state.name}>{state.uf}</abbr></th>)}
-        </tr></thead>
-        <tbody>{table.map(({ item, states }) => <tr key={item.id}>
-          <th scope="row"><Link prefetch={false} href={url('/panorama/' + encodeURIComponent(item.id), destination)}
-            title={item.text} className={styles.reference}>{item.code || item.text}</Link></th>
-          {states.map(({uf, name, description, mark, variants, hasVersionEntry}) => {
-            const codes = [...new Set(variants.flatMap(version => version.code ? [version.code] : []))];
-            const detail = [description, ...codes].join(' · ');
-            return <td key={uf} className={mark?.tone} title={name + ' · ' + detail}>
-              {hasVersionEntry ? <Link prefetch={false} className={styles.cellLink}
-                href={url('/panorama/' + encodeURIComponent(item.id), destination) + '#uf-' + uf}>
-                {mark.symbol}<span className="sr-only">{' · ' + name + ' · ' + detail}</span>
-              </Link> : <><span aria-hidden="true">{mark?.symbol ?? description}</span><span className="sr-only">{detail}</span></>}
-            </td>;
-          })}
-        </tr>)}</tbody>
-      </table>
-    </div>
     <details>
-      <summary>Ver enunciados e listas de UFs por aprendizagem</summary>
-      {table.map(({item, states}) => {
+      <summary>Lista por aprendizagem, com os enunciados e os estados por extenso</summary>
+      {table.map(({item, states, panorama}) => {
         const groups = Map.groupBy(states, state => state.description);
         return <article className="detail-block" key={item.id}>
-          <h3><Link prefetch={false} href={url('/panorama/' + encodeURIComponent(item.id), destination)}>{item.code || item.text}</Link></h3>
+          <h3><Link prefetch={false} href={panorama}>{item.code || item.text}</Link></h3>
           {item.code && <p className="official-text">{item.text}</p>}
           <dl className="metadata-grid">{Array.from(groups, ([description, group]) =>
             <div key={description}><dt>{description} ({group.length})</dt>
-              <dd>{group.map(state => state.uf).join(', ')}</dd>
+              <dd>{group.map((state, index) => <span key={state.uf}>
+                {index > 0 && ', '}{state.hasVersionEntry
+                  ? <Link prefetch={false} href={panorama + '#uf-' + state.uf}>{state.name}<span className="sr-only"> · {item.code || item.text} · {description}</span></Link>
+                  : state.name}
+              </span>)}</dd>
             </div>
           )}</dl>
           {states.some(state => state.variants.length > 0) && <ul className={styles.variantList}>
@@ -90,13 +73,38 @@ export function CorrespondenceMatrix({ rows, query, versions }: {
               <li key={uf}><strong>{name}</strong>{' · '}
                 {variants.map((record, index) => <span key={record.id}>
                   {index > 0 && ', '}<Link prefetch={false} href={url('/aprendizagens/' + encodeURIComponent(record.id), {publication: query.publication})}>
-                    {record.code || 'Adaptação sem código'}
+                    {record.code || `Adaptação sem código ${index + 1}`}<span className="sr-only"> · {name} · {item.code || item.text}</span>
                   </Link>
                 </span>)}
               </li>)}
           </ul>}
         </article>;
       })}
+    </details>
+    <details open>
+      <summary>Matriz de comparação das 27 UFs</summary>
+      <div className={styles.matrixScroll} tabIndex={0} role="region" aria-label="Comparação da BNCC nas 27 UFs">
+        <table className={styles.matrix}>
+          <caption className="sr-only">{caption}</caption>
+          <thead><tr><th scope="col">Aprendizagem</th>
+            {rows[0].ufs.map(state => <th key={state.uf} scope="col"><abbr title={state.name}>{state.uf}</abbr><span className="sr-only"> · {state.name}</span></th>)}
+          </tr></thead>
+          <tbody>{table.map(({ item, states, panorama }) => <tr key={item.id}>
+            <th scope="row"><Link prefetch={false} href={panorama}
+              title={item.text} className={styles.reference}>{item.code || item.text}</Link></th>
+            {states.map(({uf, name, description, mark, variants, hasVersionEntry}) => {
+              const codes = [...new Set(variants.flatMap(version => version.code ? [version.code] : []))];
+              const detail = [description, ...codes].join(' · ');
+              return <td key={uf} className={mark?.tone} title={name + ' · ' + detail}>
+                {hasVersionEntry ? <Link prefetch={false} className={styles.cellLink}
+                  href={panorama + '#uf-' + uf}>
+                  {mark.symbol}<span className="sr-only">{' · ' + name + ' · ' + (item.code || item.text) + ' · ' + detail}</span>
+                </Link> : <><span aria-hidden="true">{mark?.symbol ?? description}</span><span className="sr-only">{detail}</span></>}
+              </td>;
+            })}
+          </tr>)}</tbody>
+        </table>
+      </div>
     </details>
   </>;
 }

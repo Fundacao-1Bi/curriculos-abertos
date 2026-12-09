@@ -1,16 +1,17 @@
 /** Synthetic integration: real DF planner child, executor lease and watchdog.
  * The fixed DF pins in a temporary copy are replaced with pins for tiny synthetic
  * controls; Docker probes are mocked. No real QA, database or national data. */
+import { copyQaRuntime, qaRuntimeFiles } from './fixtures/qa-runtime';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {cpSync,existsSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,realpathSync,statfsSync,symlinkSync,writeFileSync} from 'node:fs';
+import {existsSync,lstatSync,mkdirSync,mkdtempSync,readdirSync,readFileSync,realpathSync,statfsSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {dirname,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {spawnSync} from 'node:child_process';
 import {DF_BASE,DF_BASE_SHA,DF_PLAN,DF_BINDING,DF_DRAFT,DF_FIXED,DF_PDF,DF_PDF_SHA} from '../scripts/qa-reviewed-df-plan';
-import type {QaRun} from '../scripts/qa-executor';
+import type {QaResource,QaRun} from '../scripts/qa-executor';
 
 const project=realpathSync(process.cwd()), gib=1024**3;
 const sha=(b:Buffer|string)=>createHash('sha256').update(b).digest('hex');
@@ -19,15 +20,13 @@ for(const scenario of ['success','copy-drift','copy-timeout','copy-foreign','cop
  const root=realpathSync(mkdtempSync(join(tmpdir(),'qa-df-copy-integrated-'))), retention=join(root,'fixture-retention.json');
  const sourceScript=readFileSync(join(project,'scripts/qa-reviewed-df-plan.ts'));
  const files=(dir:string):string[]=>readdirSync(join(project,dir),{withFileTypes:true}).flatMap(e=>e.isDirectory()?files(join(dir,e.name)):e.isFile()?[join(dir,e.name)]:[]).sort();
- const sourceInputs=files('scripts').map(path=>({path,sha256:sha(readFileSync(join(project,path)))}));
+ const sourceInputs=[...files('scripts'),...qaRuntimeFiles].map(path=>({path,sha256:sha(readFileSync(join(project,path)))}));
  let runDirectory='',passed=false;
- const save=(status:string)=>writeFileSync(retention,JSON.stringify({owner:'qa-reviewed-df-copy-integrated-synthetic.test.ts',purpose:'Test real supervised DF planner and copier with synthetic pins and data',scenario,root,runDirectory,status,source_test_sha256:sha(readFileSync(join(project,'tests/qa-reviewed-df-copy-integrated-synthetic.test.ts'))),source_planner_sha256:sha(sourceScript),source_inputs:sourceInputs,temporary_script_hashes:Object.fromEntries(['qa-executor.ts','qa-command-watchdog.py','qa-reviewed-df-plan.ts','qa-reviewed-copy-child.ts'].flatMap(name=>{const path=join(root,'scripts',name);return existsSync(path)?[[name,sha(readFileSync(path))]]:[]})),synthetic_inputs:'Deterministic controls and bytes declared in test; no national inputs',dependency_note:'node_modules shared via symlink; not an isolated dependency proof',resources:['scripts','pipeline','data','docs','var/jobs','node_modules symlink'],budget:{required_free_bytes:24*gib,reserve_bytes:20*gib},decision:'retain',review:'Review before cleanup'},null,2));
+ const save=(status:string)=>writeFileSync(retention,JSON.stringify({owner:'qa-reviewed-df-copy-integrated-synthetic.test.ts',purpose:'Test real supervised DF planner and copier with synthetic pins and data',scenario,root,runDirectory,status,source_test_sha256:sha(readFileSync(join(project,'tests/qa-reviewed-df-copy-integrated-synthetic.test.ts'))),source_planner_sha256:sha(sourceScript),source_inputs:sourceInputs,temporary_script_hashes:Object.fromEntries(['qa-executor.ts','qa-command-watchdog.py','qa-reviewed-df-plan.ts','qa-reviewed-copy-child.ts'].flatMap(name=>{const path=join(root,'scripts',name);return existsSync(path)?[[name,sha(readFileSync(path))]]:[]})),synthetic_inputs:'Deterministic controls and bytes declared in test; no national inputs',dependency_note:'node_modules shared via symlink; not an isolated dependency proof',resources:['scripts',...qaRuntimeFiles,'pipeline','data','docs','var/jobs','node_modules symlink'],budget:{required_free_bytes:24*gib,reserve_bytes:20*gib},decision:'retain',review:'Review before cleanup'},null,2));
  save('preparing');
  try{
-  cpSync(join(project,'scripts'),join(root,'scripts'),{recursive:true});
-  for(const input of sourceInputs)assert.equal(sha(readFileSync(join(root,input.path))),input.sha256,'Script changed during fixture copy');
-  cpSync(join(project,'package.json'),join(root,'package.json'));
-  symlinkSync(join(project,'node_modules'),join(root,'node_modules'),'dir');
+  copyQaRuntime(project, root);
+  for(const input of sourceInputs)assert.equal(sha(readFileSync(join(root,input.path))),input.sha256,'QA runtime input changed during fixture copy');
   const wd=join(root,'scripts/qa-command-watchdog.py');let watchdog=readFileSync(wd,'utf8');
   const entry="if __name__ == '__main__':";assert.equal(watchdog.split(entry).length,2);
   watchdog=watchdog.replace(entry,"docker_free = lambda *args: 100 * 1024**3\nhost_receipt_jobs_idle = lambda *args: True\n\n"+entry);writeFileSync(wd,watchdog);
@@ -103,13 +102,14 @@ for(const scenario of ['success','copy-drift','copy-timeout','copy-foreign','cop
   assert.equal(ledger.status,succeeds?'passed':'failed');
   assert.match(ledger.inputs.reviewed_df_verified_plan_sha256,/^[a-f0-9]{64}$/);
   const receipts=readdirSync(runDirectory).filter(name=>/^command-.*\.result\.json$/.test(name));assert.equal(receipts.length,2);
-  const proofs=receipts.map(name=>JSON.parse(readFileSync(join(runDirectory,name),'utf8')));
-  assert.equal(proofs.filter((p:any)=>p.reason==='command_completed').length,succeeds?2:1);
-  if(!succeeds)assert.ok(proofs.some((p:any)=>p.reason===(scenario==='copy-timeout'?'command_timeout':'command_failed')&&p.exit_code===(scenario==='copy-timeout'?124:1)));
-  const copies=ledger.resources.filter((r:any)=>r.kind==='reviewed-input-file');assert.ok(copies.length>0);
-  assert.ok(copies.every((r:any)=>r.status===(succeeds?'retained':'planned')));
-  if(scenario==='copy-drift')assert.ok(copies.some((r:any)=>existsSync(r.path)),'A failed partial copy must be retained for review');
-  if(scenario==='copy-foreign')assert.ok(copies.every((r:any)=>!existsSync(r.path)),'Foreign plan must be rejected before any file copy');
+  const proofs:{reason:string;exit_code:number|null}[]=receipts.map(name=>JSON.parse(readFileSync(join(runDirectory,name),'utf8')));
+  assert.equal(proofs.filter(p=>p.reason==='command_completed').length,succeeds?2:1);
+  if(!succeeds)assert.ok(proofs.some(p=>p.reason===(scenario==='copy-timeout'?'command_timeout':'command_failed')&&p.exit_code===(scenario==='copy-timeout'?124:1)));
+  const resources:QaResource[]=ledger.resources;
+  const copies=resources.filter(r=>r.kind==='reviewed-input-file');assert.ok(copies.length>0);
+  assert.ok(copies.every(r=>r.status===(succeeds?'retained':'planned')));
+  if(scenario==='copy-drift')assert.ok(copies.some(r=>r.path!==undefined&&existsSync(r.path)),'A failed partial copy must be retained for review');
+  if(scenario==='copy-foreign')assert.ok(copies.every(r=>r.path!==undefined&&!existsSync(r.path)),'Foreign plan must be rejected before any file copy');
   if(scenario==='copy-env')assert.ok(!existsSync(join(root,'injected-node'))&&!existsSync(join(root,'injected-python')),'Runtime startup hooks must not execute');
   passed=true;
  }finally{

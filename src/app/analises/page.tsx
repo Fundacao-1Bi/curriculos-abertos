@@ -71,7 +71,7 @@ async function DistributionCharts({ query }: { query: EditionQuery }) {
         note: 'Somente UFs com registros na seleção. A cobertura documental varia por UF.'
           + (nationalCount ? ` A seleção inclui ainda ${format(nationalCount)} ${nationalCount === 1 ? 'registro nacional' : 'registros nacionais'} da BNCC.` : ''),
       }]} />
-    </div> : <p className="muted">Tente retirar um filtro para visualizar a distribuição dos registros.</p>}
+    </div> : <p className="muted">Retire um filtro para consultar a distribuição dos registros.</p>}
   </>;
 }
 
@@ -216,7 +216,7 @@ async function CoverageDetails({ query }: { query: EditionQuery }) {
   const coverageFields = ['items_without_primary_source', 'items_without_pdf_page', 'items_without_component', 'items_without_year'];
   columns.push(...coverageFields.filter(key => coverageResult.data.some(entry => key in entry)));
   return coverageResult.data.length ? <details>
-    <summary>Ver cobertura por estado e etapa</summary>
+    <summary>Cobertura por estado e etapa</summary>
     <DataTable data={coverageResult.data} caption="Registros incluídos na edição" columns={columns} />
   </details> : <p className="muted">A edição não detalha a cobertura para esta seleção.</p>;
 }
@@ -237,7 +237,7 @@ export default async function Analyses({ searchParams }: { searchParams: SearchP
   return <>
     <header className="page-heading">
       <h1>Dados do catálogo</h1>
-      <p className="lead">Consulte a distribuição dos registros curriculares e os vínculos com a BNCC.</p>
+      <p className="lead">Consulte a distribuição dos registros curriculares e os vínculos com a Base Nacional Comum Curricular (BNCC).</p>
     </header>
     <AnalysisFilterNavigation scope="page"><Filters action="/analises" query={fixed} compact /></AnalysisFilterNavigation>
     <section className="section" aria-label="Distribuição dos registros">

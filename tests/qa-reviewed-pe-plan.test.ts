@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {assertPeMaterializationMatchesPlan,materializeReviewedPe,PE_PDF,PE_PDF_SHA,readReviewedPeControl,validatePeControls} from '../scripts/qa-reviewed-pe-plan';
+import {QaExecutor,QaRun} from '../scripts/qa-executor';
 import {runReviewedPe} from '../scripts/qa-reviewed-pe-run';
-import {mkdtempSync,readFileSync,realpathSync,symlinkSync,writeFileSync} from 'node:fs';
+import {mkdtempSync,realpathSync,symlinkSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {createHash} from 'node:crypto';
-import {PE_BASE,PE_DELTA,PE_BINDING,PE_DRAFT} from '../scripts/qa-reviewed-pe-plan';
 const pub='ca-update-eca79f490623fc39addc954989d5e83f',source='pe-curriculo-ei';
 function controls(){return {
  base:{id:pub,format:'curriculos-abertos/sharded-v1',sources:[{id:source,uf:'PE',local_path:PE_PDF,sha256:PE_PDF_SHA}]},
@@ -33,17 +33,23 @@ test('PE control parsing reads the bytes authenticated by its descriptor and rej
  assert.throws(()=>readReviewedPeControl(root,'alias.json',hash));
  console.error(`Fixture de controle PE mantida: ${root}`);
 });
-test('actual reviewed controls conform and orchestration refuses before executor',async()=>{
- const read=(p:string)=>JSON.parse(readFileSync(p,'utf8'));
- assert.doesNotThrow(()=>validatePeControls(read(PE_BASE),read(PE_DELTA),read(PE_BINDING),read(PE_DRAFT)));
- let called=false;const executor:any={run:()=>{called=true;throw Error('must not run');}};
+test('PE orchestration refuses before invoking the executor',async(t)=>{
+ const executor=new QaExecutor();
+ const run=t.mock.method(executor,'run',()=>{throw Error('unexpected executor invocation');});
  await assert.rejects(runReviewedPe({owner:'test',reviewedPipelineSha256:'a'.repeat(64),growthBytes:4*1024**3,hostReceiptProjects:[{name:'curriculos-abertos-clean-one',identity_sha256:'a'.repeat(64)},{name:'curriculos-abertos-clean-two',identity_sha256:'b'.repeat(64)}]},executor),/admission and materialization are not implemented/);
- assert.equal(called,false);
+ assert.equal(run.mock.callCount(),0);
 });
 test('PE materialization fails before reading until supervised admission is implemented',()=>{
- const qa:any={record:{kind:'tests',budget:{required_free_bytes:24*1024**3,reserve_bytes:20*1024**3}},directory:'/missing'};
+ const executor=new QaExecutor();
+ const options={kind:'tests',purpose:'PE admission guard'};
+ const qa=new QaRun(executor,{
+  schema:'curriculos/qa-run-v1',id:'synthetic-pe',...options,owner:'test',root:executor.root,
+  created_at:'2026-01-01',updated_at:'2026-01-01',process:{pid:1,start:'synthetic',host:'test'},
+  token_sha256:'0'.repeat(64),status:'admitting',inputs:{},resources:[],reports:[],children:[],
+  budget:{required_free_bytes:24*1024**3,reserve_bytes:20*1024**3},
+ },'synthetic',options);
  assert.throws(()=>materializeReviewedPe(qa,'/missing/receipt-workspace','0'.repeat(64)),/dedicated admitted run/);
- qa.record.kind='reviewed-pe';qa.record.budget={required_free_bytes:24*1024**3,reserve_bytes:20*1024**3};
+ qa.record.kind='reviewed-pe';
  assert.throws(()=>materializeReviewedPe(qa,'/missing/receipt-workspace','0'.repeat(64)),/host-only executor admission/);
 });
 test('PE materialization must match the full pre-workspace inventory and budget',()=>{

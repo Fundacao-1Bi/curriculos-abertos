@@ -2,14 +2,16 @@
  * substitutes Docker and pg I/O; the copied watchdog substitutes its Docker
  * capacity and QA jobs probes; executor inventory/identity inputs are fake.
  * It does not exercise real Docker, PostgreSQL, or the retained fixture. */
+import { copyQaRuntime } from './fixtures/qa-runtime';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {statfsSync} from 'node:fs';
-import {cp,mkdtemp,mkdir,readFile,readdir,realpath,symlink,writeFile} from 'node:fs/promises';
+import {mkdtemp,mkdir,readFile,readdir,realpath,writeFile} from 'node:fs/promises';
 import {hostname,tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
+import type {FixtureRuntimeObservation,FixtureClientObservation} from '../scripts/qa-fixture-observation';
 import {jobBarrierIdentity} from '../scripts/qa-runtime-job-barrier';
 
 for(const scenario of ['absent','database_failure','container_drift','runtime_failure','client_visibility'] as const)test(`fixed recovery entry handles ${scenario} with synthetic external boundaries`,async()=>{
@@ -18,9 +20,7 @@ for(const scenario of ['absent','database_failure','container_drift','runtime_fa
  const sourceHashes=Object.fromEntries(await Promise.all(['tests/qa-barrier-recovery-integrated-synthetic.test.ts','scripts/qa-barrier-recovery-child.ts','scripts/qa-fixture-observation.ts'].map(async path=>[path,createHash('sha256').update(await readFile(join(process.cwd(),path))).digest('hex')])));
  await writeFile(retention,JSON.stringify({owner:'qa-barrier-recovery-integrated-synthetic.test.ts',purpose:`synthetic ${scenario} recovery test`,state:'running',inputs:'synthetic fixtures and current scripts',source_hashes:sourceHashes,resources:[root],peak_budget_bytes:64*1024**2,disposition:'retain',review:'after recovery test review'}),{flag:'wx',mode:0o600});
  try{
-  await cp(join(process.cwd(),'scripts'),join(root,'scripts'),{recursive:true});
-  await cp(join(process.cwd(),'package.json'),join(root,'package.json'));
-  await symlink(join(process.cwd(),'node_modules'),join(root,'node_modules'),'dir');
+  copyQaRuntime(process.cwd(), root);
   // Instrument the throwaway copy; the production sources are never changed.
   const childPath=join(root,'scripts/qa-barrier-recovery-child.ts');let child=await readFile(childPath,'utf8');
   const pgImport="import pg from 'pg';",dockerCall="execFileSync('docker',args,";
@@ -52,9 +52,9 @@ for(const scenario of ['absent','database_failure','container_drift','runtime_fa
   const reviewed=hostReceiptProjectIdentities(containers,[]),fs=statfsSync(root),snap={host_free_bytes:fs.bavail*fs.bsize,docker_free_bytes:100*1024**3,projects:names.map(name=>({name,containers:containers.filter(c=>c.Config.Labels['com.docker.compose.project']===name).map(c=>c.Id)})),test_fixtures:[{kind:'container' as const,id:containerId,name:'ca-tests-123456abcdef'},{kind:'volume' as const,id:volumeName,name:volumeName}]};
   const executor=new QaExecutor({root,probes:{inventory:()=>({synthetic:true}),processIdentity:(pid:number)=>pid===2147483647?null:processIdentity(pid),snapshot:()=>snap,containers:()=>containers,hostReceiptVolumes:()=>[],activeJobs:()=>[]}});
   if(scenario==='container_drift')await assert.rejects(()=>executor.readRetainedBarrierFixture(pins,reviewed,'synthetic test'),(error:Error)=>{assert.match(error.message,/"phase":"container-identity"/);assert.ok(!error.message.includes(password));return true;});
-  else {const result=await executor.readRetainedBarrierFixture(pins,reviewed,'synthetic test');assert.equal(result.classification,scenario==='database_failure'?'uncertain':'no-matching-objects');const observation=result.observation as any;if(scenario==='runtime_failure')assert.equal(observation.runtime,null);else{assert.equal(observation.runtime.restart_policy,'no');assert.deepEqual(observation.runtime.volume_consumers,[{container_id:containerId,running:true}]);}assert.deepEqual(observation.clients,['database_failure','client_visibility'].includes(scenario)?{visibility:'unknown'}:{visibility:'superuser',other_client_backends:2});assert.ok(!JSON.stringify(result).includes(password));}
+  else {const result=await executor.readRetainedBarrierFixture(pins,reviewed,'synthetic test');assert.equal(result.classification,scenario==='database_failure'?'uncertain':'no-matching-objects');const observation:{runtime:FixtureRuntimeObservation|null;clients:FixtureClientObservation}=result.observation;if(scenario==='runtime_failure')assert.equal(observation.runtime,null);else{assert.ok(observation.runtime);assert.equal(observation.runtime.restart_policy,'no');assert.deepEqual(observation.runtime.volume_consumers,[{container_id:containerId,running:true}]);}assert.deepEqual(observation.clients,['database_failure','client_visibility'].includes(scenario)?{visibility:'unknown'}:{visibility:'superuser',other_client_backends:2});assert.ok(!JSON.stringify(result).includes(password));}
   assert.deepEqual(await readFile(join(root,'var/jobs',target,'retention.json')),original);
-  assert.equal(executor.list().find((r:any)=>r.id===target)?.status,'failed');
+  assert.equal(executor.list().find((r:{id:string})=>r.id===target)?.status,'failed');
   const jobs=await readdir(join(root,'var/jobs'));const run=jobs.find(name=>name!==target);assert.ok(run);
   for(const name of await readdir(join(root,'var/jobs',run))){const bytes=await readFile(join(root,'var/jobs',run,name),'utf8');assert.ok(!bytes.includes(password),'fixture credential leaked into receipt');}
   passed=true;

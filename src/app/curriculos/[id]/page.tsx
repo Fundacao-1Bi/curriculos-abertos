@@ -39,7 +39,7 @@ export default async function Curriculum({ params, searchParams }: CurriculumPag
 
   return <>
     <Link className="back-link" href={c.uf === 'BR' ? url('/buscar', { uf: 'BR', publication: fixed.publication })
-      : url('/ufs/' + string(c.uf), { publication: fixed.publication })}>← {area}</Link>
+      : url('/ufs/' + string(c.uf), { publication: fixed.publication })}><span aria-hidden="true">← </span>{area}</Link>
     <Heading title={string(c.title)}>{description && <p>{description}</p>}</Heading>
     <div className="toolbar">
       <Link href={url('/buscar', fixed)}>Buscar neste currículo</Link>
@@ -48,20 +48,20 @@ export default async function Curriculum({ params, searchParams }: CurriculumPag
     </div>
     {sections.length > 0 && <section className="section"><h2>Etapas e componentes</h2>
       <div className="table-scroll" tabIndex={0} role="region" aria-label="Etapas e componentes do currículo">
-        <table><thead><tr><th scope="col">Etapa e componente</th><th scope="col">Anos ou faixas</th><th scope="col">Registros</th></tr></thead>
+        <table aria-label="Etapas e componentes do currículo"><thead><tr><th scope="col">Etapa e componente</th><th scope="col">Anos ou faixas</th><th scope="col">Registros</th></tr></thead>
           <tbody>{sections.map((section, index) => {
             const title = [label(String(section.stage)), section.area, section.component].filter(Boolean).join(' · ');
             const years = [section.year_labels, section.age_groups].flatMap(value => Array.isArray(value) ? value : []).join(', ');
-            return <tr key={index}><td><Link href={url('/buscar', { ...fixed, stage: section.stage, component: section.component, area: section.area })}>{title}</Link></td>
+            return <tr key={index}><th scope="row"><Link href={url('/buscar', { ...fixed, stage: section.stage, component: section.component, area: section.area })}>{title}</Link></th>
               <td>{years || 'Não informados'}</td><td>{format(section.item_count)}</td></tr>;
           })}</tbody>
         </table>
       </div>
-      {nodes.length > 0 && <HierarchyExplorer nodes={nodes} publication={curriculum.publication} curriculum={id} />}
+      {nodes.length > 0 && <HierarchyExplorer nodes={nodes} publication={curriculum.publication} curriculum={id} nested />}
     </section>}
     {nodes.length > 0 && !sections.length && <HierarchyExplorer nodes={nodes} publication={curriculum.publication} curriculum={id} />}
     <section className="section"><div className="section-heading"><h2>Registros do currículo</h2>
-      {Number(items.total) > items.data.length && <Link href={url('/buscar', fixed)}>Ver todos os {format(items.total)} registros</Link>}</div>
+      {Number(items.total) > items.data.length && <Link href={url('/buscar', fixed)}>Consultar todos os {format(items.total)} registros do currículo</Link>}</div>
       {items.data.length ? <div className="learning-list">{items.data.map(item =>
         <LearningCard key={item.id} item={item} publication={fixed.publication} query={fixed} />
       )}</div> : <Empty publication={fixed.publication}>O catálogo ainda não tem registros de aprendizagem deste currículo.</Empty>}
