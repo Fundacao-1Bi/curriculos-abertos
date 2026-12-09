@@ -152,5 +152,6 @@ await withQaRun({kind:'tests',purpose:'Run the complete test suite in one owned,
    report.retention_reason='Test failure or interruption; preserve owned fixture for diagnosis and explicit reconciliation before another allocation';
   }
   await admin?.end().catch(()=>{});report.finished_at=new Date().toISOString();qa.recordReport('test-all',report);
+  if (report.cleanup_error) console.error('Falha ao encerrar os recursos do teste:', report.cleanup_error);
  }
 });

@@ -242,7 +242,7 @@ export function hostReceiptProjectIdentities(containers:DockerContainer[],volume
  }).sort((a,b)=>a.name.localeCompare(b.name));
 }
 function dockerContainers():DockerContainer[]{const ids=command('docker',['ps','-aq']).split(/\s+/).filter(Boolean);assert.ok(ids.length<=500,'Too many containers for bounded QA inspection');return ids.length?JSON.parse(command('docker',['inspect',...ids])):[];}
-function dockerHostReceiptVolumes(_projects:string[]):HostReceiptVolume[]{
+function dockerHostReceiptVolumes():HostReceiptVolume[]{
  const result:HostReceiptVolume[]=[];
  const names=command('docker',['volume','ls','-q','--filter','label=com.docker.compose.project']).split(/\s+/).filter(Boolean);
  assert.ok(names.length<=500,'Too many volumes for bounded QA inspection');

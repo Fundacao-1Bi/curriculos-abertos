@@ -2,8 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {mkdtemp,mkdir,realpath,readFile,writeFile,readdir,copyFile,lstat} from 'node:fs/promises';
-import {statfsSync} from 'node:fs';
+import {mkdtemp,mkdir,realpath,readFile,writeFile,readdir,copyFile,cp,lstat} from 'node:fs/promises';
+import {constants,statfsSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
@@ -11,7 +11,6 @@ import {QaExecutor} from '../scripts/qa-executor';
 import {createReceiptWorkspace} from '../scripts/qa-source-receipt';
 
 const here=fileURLToPath(new URL('..',import.meta.url));
-const python=join(here,'var/venv-pipeline/bin/python');
 const hash=(v:Buffer|string)=>createHash('sha256').update(v).digest('hex');
 
 test('reviewed producer protocol executes under the real executor with an explicitly synthetic payload',async()=>{
@@ -29,6 +28,14 @@ test('reviewed producer protocol executes under the real executor with an explic
    runDirectory=qa.directory;
    // The fixture is tiny but exercises the production reserve threshold.
    qa.reserve({required_free_bytes:24*1024**3,reserve_bytes:20*1024**3});
+   // The worker binds the interpreter and installed packages to this workspace.
+   const venv=join(parent,'var/venv-pipeline');
+   const runtimeTree=qa.registerResource({kind:'fixture-python-runtime',id:'venv-pipeline',path:venv,owned:true,disposition:'retain'});
+   await cp(await realpath(join(here,'var/venv-pipeline')),venv,{
+    recursive:true,verbatimSymlinks:true,mode:constants.COPYFILE_FICLONE,
+   });
+   qa.markResource(runtimeTree,'retained');
+   const python=join(venv,'bin/python');
    const child=createReceiptWorkspace(qa).path;
    const tree=qa.registerResource({kind:'fixture-input-tree',id:'pipeline-fixture',path:join(child,'pipeline'),owned:true,disposition:'retain'});
    await mkdir(join(child,'pipeline'));
@@ -56,9 +63,16 @@ test('reviewed producer protocol executes under the real executor with an explic
      reviewed_to_created_at:'2026-11-05T00:00:00.000Z',reviewed_to_pipeline_sha256:hash(lines.join('')),
      reviewed_to_proof_pins:JSON.stringify([['review.json',hash('fixture review')],['source.pdf',hash('fixture PDF')]])};
    for(const [key,[path,digest]] of Object.entries(pins)){inputs[`reviewed_to_${key}_path`]=path;inputs[`reviewed_to_${key}_sha256`]=digest;}
-   qa.setInputs(inputs);
+   const env={...qa.childEnvironment(),PYTHONPATH:'',PYTHONNOUSERSITE:'1',PYTHONHOME:''};
+   const identity=qa.commandSync(python,['-B',join(child,'pipeline/reviewed_to_runtime_identity.py'),parent],{env,timeout:30000});
+   assert.equal(typeof identity,'string');
+   const runtime=JSON.parse(identity as string);
+   assert.equal(runtime.venv,venv);
+   assert.ok(runtime.distribution_count>0);
+   assert.match(runtime.distribution_manifests_sha256,/^[a-f0-9]{64}$/);
+   qa.setInputs({...inputs,reviewed_to_runtime_identity:JSON.stringify(runtime)});
    qa.registerResource({kind:'receipt-journal',id:'receipt-journal',path:join(qa.directory,'receipt-intent.json'),owned:true,disposition:'retain'});
-   qa.commandSync(python,[join(child,'pipeline/fixture_driver.py')],{env:qa.childEnvironment(),timeout:30000});
+   qa.commandSync(python,['-B',join(child,'pipeline/fixture_driver.py')],{env,timeout:30000});
   });
   const record=JSON.parse(await readFile(join(runDirectory,'retention.json'),'utf8'));
   const intent=JSON.parse(await readFile(join(runDirectory,'receipt-intent.json'),'utf8'));
