@@ -132,6 +132,7 @@ def run(manifest_path, output, national_path):
         source = sources[source_id]
         source_rows.append({
             "id": source_id, "titulo": source["title"], "edicao": source.get("edition"),
+            "emissor": source["issuer"],
             "url_oficial": source.get("artifact_url") or source["official_url"],
             "sha256": source["sha256"],
         })

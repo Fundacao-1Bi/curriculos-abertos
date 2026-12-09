@@ -99,7 +99,7 @@ class SimpleStatesTest(unittest.TestCase):
     def test_ei_supplement_reuses_source_and_preserves_kind_and_age(self):
         ei = self.root / "ei"
         ei.mkdir()
-        write(ei / "fontes.json", [self.sources[0]])
+        write(ei / "fontes.json", [dict(self.sources[0], emissor="Conselho de Educação")])
         entry = row("AC", "EI", codigo=None, anos=[], faixa_etaria="Bebês", tipo="direito_aprendizagem")
         write(ei / "bnccs-ac-ei.json", partition("AC", "EI", [entry]))
         sources, items, scopes = load_states(self.root, ei)
@@ -108,7 +108,9 @@ class SimpleStatesTest(unittest.TestCase):
         self.assertIsNone(item["code"])
         self.assertEqual("Bebês", item["positions"][0]["age_group"])
         self.assertEqual(55, len(scopes))
-        self.assertEqual(["EF", "EI", "EM"], next(s for s in sources if s["id"] == "ac")["stages"])
+        source = next(s for s in sources if s["id"] == "ac")
+        self.assertEqual(["EF", "EI", "EM"], source["stages"])
+        self.assertEqual("Conselho de Educação", source["issuer"])
 
     def test_applies_documentary_text_revision_with_source_and_input_checks(self):
         original = row("AC", "EF", codigo="EF01CI02", texto="Primeira habilidade. (EF01CI03) Segunda habilidade.",
