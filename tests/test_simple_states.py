@@ -195,6 +195,41 @@ class SimpleStatesTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "fonte diverge da revisão"):
             load_states(self.root)
 
+    def test_line_break_revision_requires_the_literal_pdf_break(self):
+        evidence = [{"source_id": "ac", "page": 3, "excerpt": "Experimen- tar e valorizá- las com sim- ples gestos.",
+                     "raw_text": "• Experimen-\ntar e valorizá-\nlas com sim-\nples gestos."}]
+        original = row("AC", "EF", codigo=None, tipo="capacidade", paginas_pdf=[3], evidencias=evidence,
+                       texto="Experimen- tar e valorizá- las com sim- ples gestos.")
+        self.set_rows("AC", "EF", [original])
+        path = self.root / "revisoes-texto.json"
+
+        def revise(text, **extra):
+            write(path, {"versao_schema": 1, "fontes": {"ac": self.sources[0]["sha256"]},
+                         "particoes": {"bnccs-ac-ef.json": {original["id"]: {
+                             "sha256_antes": _row_sha256(original), "tipo_revisao": "quebra_de_linha",
+                             "texto": text, **extra}}}})
+
+        revise("Experimentar e valorizá-las com simples gestos.")
+        _, items, _ = load_states(self.root)
+        self.assertEqual("Experimentar e valorizá-las com simples gestos.", items[0]["text"])
+        self.assertEqual(evidence, items[0]["evidence"])
+
+        for text in ("Experimentar e valorizá-las com simples sinais.", "Experimen- tar e valorizá-las com simples gestos.",
+                     original["texto"]):
+            revise(text)
+            with self.assertRaisesRegex(ValueError, "só pode desfazer hifenizações"):
+                load_states(self.root)
+        revise("Experimentar e valorizá-las com simples gestos.", novas=[])
+        with self.assertRaisesRegex(ValueError, "aceita apenas o texto"):
+            load_states(self.root)
+
+        moved = dict(evidence[0], raw_text="• Experimen- tar e valorizá-\nlas com sim-\nples gestos.")
+        original = dict(original, evidencias=[moved])
+        self.set_rows("AC", "EF", [original])
+        revise("Experimentar e valorizá-las com simples gestos.")
+        with self.assertRaisesRegex(ValueError, "não corresponde a uma quebra de linha"):
+            load_states(self.root)
+
     def test_preserves_uncoded_local_kinds_and_multipage_evidence(self):
         positions = [{"stage": "EF", "area": "Ciências da Natureza", "component": "Ciências",
                       "years": [2], "year_label": "2º ano", "position_origin": "explicit_source_column_header"}]
