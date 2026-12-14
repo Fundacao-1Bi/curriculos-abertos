@@ -8,7 +8,7 @@ const item={id:'i',source_id:'s',uf:'SP',code:'C',text:'Texto',kind:'habilidade'
 const sample={item_id:'i',source_id:'s',uf:'SP',stage:'EF',component:'Matemática',code:'C',page:1,artifact_sha256:hash,literal_text_in_page:true};
 function input({same=true,raw=true}:{same?:boolean;raw?:boolean}={}){
  const calls:string[]=[];
- const client={query:async(text:string,values:unknown[])=>{
+ const client={query:async(text:string)=>{
   calls.push(text);
   assert.ok(text.includes('ANY('));
   if(text.startsWith('SELECT id,payload FROM ingestion_raw_items'))return{rows:raw?[{id:'i',payload:item}]:[]};

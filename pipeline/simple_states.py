@@ -53,6 +53,31 @@ def _row_sha256(row):
     return hashlib.sha256(canonical.encode()).hexdigest()
 
 
+_LETTERS = "A-Za-zÀ-ÖØ-öø-ÿ"
+_LINE_BREAK = re.compile(rf"([{_LETTERS}]+)- ([{_LETTERS}]+)")
+
+
+def _line_break_revision(item_id, row, change):
+    """Undo end-of-line hyphenation only where the literal PDF fragment shows the break."""
+    if set(change) - {"sha256_antes", "texto", "tipo_revisao"}:
+        raise ValueError(f"{item_id}: revisão de quebra de linha aceita apenas o texto")
+    raw = "\n".join(entry.get("raw_text") or "" for entry in row.get("evidencias") or [])
+    if row["origem_texto"] != "curriculo" or not row["paginas_pdf"] or not raw.strip():
+        raise ValueError(f"{item_id}: quebra de linha exige texto do currículo com trecho bruto do PDF")
+    old, pattern, cursor = row["texto"], [], 0
+    matches = list(_LINE_BREAK.finditer(old))
+    for match in matches:
+        before, after = match.groups()
+        if not re.search(rf"(?<![{_LETTERS}]){re.escape(before)}-[ \t]*\n\s*{re.escape(after)}(?![{_LETTERS}])", raw):
+            raise ValueError(f"{item_id}: {match.group(0)!r} não corresponde a uma quebra de linha no PDF")
+        pattern += [re.escape(old[cursor:match.start()]), re.escape(before), "-?", re.escape(after)]
+        cursor = match.end()
+    pattern.append(re.escape(old[cursor:]))
+    if not matches or change["texto"] == old or not re.fullmatch("".join(pattern), change["texto"]):
+        raise ValueError(f"{item_id}: o texto revisado só pode desfazer hifenizações de fim de linha")
+    return {**row, "texto": change["texto"]}
+
+
 def _apply_text_revisions(filename, rows, catalog, revisions):
     changes = revisions["particoes"].pop(filename, {})
     if not changes:
@@ -69,6 +94,11 @@ def _apply_text_revisions(filename, rows, catalog, revisions):
         source = catalog.get(source_id)
         if not source or source["sha256"] != revisions["fontes"].get(source_id):
             raise ValueError(f"{item_id}: fonte diverge da revisão de texto")
+        if change.get("tipo_revisao") == "quebra_de_linha":
+            revised[item_id] = [_line_break_revision(item_id, row, change)]
+            continue
+        if "tipo_revisao" in change:
+            raise ValueError(f"{item_id}: tipo de revisão de texto não reconhecido")
         if row["origem_texto"] not in ("curriculo", None) or not row["paginas_pdf"] or "evidencias" in row:
             raise ValueError(f"{item_id}: revisão exige texto do currículo vinculado à página física")
         corrected = {**row, "texto": change["texto"], "origem_texto": "curriculo"}
