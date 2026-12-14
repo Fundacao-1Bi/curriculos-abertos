@@ -1,3 +1,4 @@
+import { Filters } from '@/components/filters';
 import { isIndexableSection } from '@/domain/seo';
 import { pageMetadata } from '@/shared/seo';
 import Link from 'next/link';
@@ -15,7 +16,7 @@ import { CountChart, type CountSeries } from './count-chart';
 import { CorrespondenceMatrix } from './correspondence-matrix';
 import styles from './charts.module.css';
 import {
-  DataTable, Distribution, Filters, LearningCard, Publication,
+  DataTable, Distribution, LearningCard, Publication,
   format, label, queryFrom, url, type SearchParams,
 } from '@/components/view';
 

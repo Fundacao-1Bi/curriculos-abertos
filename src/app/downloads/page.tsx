@@ -1,10 +1,11 @@
+import { Filters } from '@/components/filters';
 import { isIndexableSection } from '@/domain/seo';
 import { pageMetadata } from '@/shared/seo';
 import Link from 'next/link';
 import { listPublications } from '@/domain/service';
 import { listFacetOptions } from '@/domain/facet-options';
 import { CatalogueScope } from '@/components/catalogue-scope';
-import { Heading, Filters, queryFrom, url, type SearchParams } from '@/components/view';
+import { Heading, queryFrom, url, type SearchParams } from '@/components/view';
 import { ExportButton } from '@/components/actions';
 
 export const dynamic = 'force-dynamic';

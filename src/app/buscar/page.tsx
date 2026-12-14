@@ -1,3 +1,4 @@
+import { Filters } from '@/components/filters';
 import { noIndex } from '@/shared/seo';
 import Link from 'next/link';
 import { listKindOptions } from '@/domain/filters';
@@ -6,7 +7,7 @@ import { isLearningKind } from '@/domain/item-kinds';
 import { searchLearnings } from '@/domain/service';
 import { searchGroupedLearnings } from '@/domain/grouped-search';
 import {
-  captureInput, Heading, Filters, LearningCard, Pagination, Publication,
+  captureInput, Heading, LearningCard, Pagination, Publication,
   queryFrom, format, type SearchParams, Notice, url,
 } from '@/components/view';
 import { ShareButton } from '@/components/actions';
