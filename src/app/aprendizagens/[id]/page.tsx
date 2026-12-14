@@ -58,6 +58,9 @@ export default async function LearningDetail({ params, searchParams }: LearningP
   const kind = label(item.kind);
   const stages = [...new Set(item.positions.map(p => [label(p.stage), p.component || p.area].filter(Boolean).join(' · ')))];
   const pages = [...new Set(item.evidence.filter(e => e.source_id === item.source_id && e.page != null).map(e => e.page))];
+  const page = pages.find((value): value is number => typeof value === 'number' && value > 0);
+  const pdf = primarySource?.primary_document !== false && primarySource?.artifact_url && page
+    ? `${primarySource.artifact_url.split('#')[0]}#page=${page}` : null;
   const reference = [
     area, origin, item.code, item.text, primarySource?.issuer, primarySource?.title, primarySource?.edition,
     pages.length ? 'PDF, p. ' + pages.join(', ') : null,
@@ -79,6 +82,9 @@ export default async function LearningDetail({ params, searchParams }: LearningP
       {(hasPendingPrintedCode(item) || hasPendingOcrCode(item)) && <a href="#fonte">Conferir o código na fonte</a>}
       {item.editorial_note && <details><summary>Nota sobre o texto</summary><div>{item.editorial_note}</div></details>}
       <div className="toolbar">
+        {pdf && <a href={pdf} target="_blank" rel="noreferrer">
+          Ver fonte na página {page}<span className="sr-only"> (abre em nova aba)</span> <span aria-hidden="true">↗</span>
+        </a>}
         <CopyButton text={reference} /><ShareButton publication={result.publication} />
         {item.code && <CopyButton text={item.code}>Copiar código</CopyButton>}
         {item.uf === 'BR' && <Link href={url('/panorama/' + encodeURIComponent(id), edition)}>Consultar vínculos nos estados e no Distrito Federal</Link>}

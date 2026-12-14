@@ -14,6 +14,7 @@ export const queryShape = {
   age_group: z.string().max(120).optional().describe('Grupo macro ou rótulo etário documental específico, com normalização de acentos para busca. include_unknown_positions=true também inclui posições sem ambos os valores.'),
   age_months: z.string().regex(/^\d{1,4}(-\d{1,4})?$/).refine(value=>{try{parseAgeMonths(value);return true;}catch{return false;}},'Use inteiro ou faixa inclusiva de 0 a 1800 meses, em ordem crescente.').optional().describe('Interseção inclusiva com limites etários documentados, por exemplo 0-6. Não infere idade por código ou rótulo; posições sem limites são desconhecidas e só entram com include_unknown_positions=true.'),
   kind: z.string().max(100).optional(),
+  record_scope: z.enum(['learning','documentary','all']).optional().describe('Aprendizagens, demais registros documentais ou todos os registros.'),
   curriculum: z.string().max(200).optional(),
   edition: z.string().max(200).optional(),
   relation_type: z.string().max(100).optional(),

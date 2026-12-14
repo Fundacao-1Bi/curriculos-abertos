@@ -5,6 +5,7 @@ import { notFound } from 'next/navigation';
 import { coverage, listCurricula, listSources, searchLearnings } from '@/domain/service';
 import { ufDetailQuery } from '@/domain/uf-detail-query';
 import { UFS, type UF } from '@/shared/contracts';
+import { comparisonHref } from '@/components/catalogue-scope';
 import { LearningCard, Publication, format, label, queryFrom, url, type SearchParams } from '@/components/view';
 
 export const dynamic = 'force-dynamic';
@@ -48,13 +49,14 @@ export default async function Uf({ params, searchParams }: UfPageProps) {
         {['EI', 'EF', 'EM'].map(stage =>
           <Link key={stage} href={url('/buscar', fixed, { stage })}>{label(stage)}</Link>
         )}
+        <Link href={comparisonHref(fixed)}>Comparar currículos de {name}</Link>
       </nav>
     </header>
 
     <section className="detail-block" aria-labelledby="uf-registros">
       <div className="section-heading">
         <h2 id="uf-registros">Registros curriculares</h2>
-        {items.data.length > 0 && <Link href={url('/buscar', fixed)}>
+        {items.data.length > 0 && <Link href={url('/buscar', fixed, { record_scope: 'all' })}>
           Consultar {format(items.total)} {items.total === 1 ? 'registro curricular' : 'registros curriculares'} ({name})
         </Link>}
       </div>

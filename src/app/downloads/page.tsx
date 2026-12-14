@@ -1,8 +1,11 @@
+import { Filters } from '@/components/filters';
 import { isIndexableSection } from '@/domain/seo';
 import { pageMetadata } from '@/shared/seo';
 import Link from 'next/link';
 import { listPublications } from '@/domain/service';
-import { Heading, Filters, queryFrom, url, type SearchParams } from '@/components/view';
+import { listFacetOptions } from '@/domain/facet-options';
+import { CatalogueScope } from '@/components/catalogue-scope';
+import { Heading, queryFrom, url, type SearchParams } from '@/components/view';
 import { ExportButton } from '@/components/actions';
 
 export const dynamic = 'force-dynamic';
@@ -17,13 +20,15 @@ export default async function Downloads({ searchParams }: { searchParams: Search
   const query = await queryFrom(searchParams);
   const { publication } = await listPublications(query);
   const fixed = { ...query, publication };
+  const facetOptions = await listFacetOptions(publication);
 
   return <>
     <Heading title="Baixar dados">
       <p>Baixe os registros de uma edição inteira ou escolha quais entram no arquivo.</p>
     </Heading>
     <p><Link href={url('/publicacoes', { publication }) + '#edicao-' + encodeURIComponent(publication)}>Detalhes da edição selecionada <code>{publication}</code></Link></p>
-    <Filters query={fixed} action="/downloads" compact/>
+    <Filters query={fixed} action="/downloads" facetOptions={facetOptions} compact />
+    <CatalogueScope path="/downloads" query={fixed} options={facetOptions} />
     <section className="export-grid" aria-label="Formatos disponíveis">
       <article className="export-card">
         <h2>CSV para planilhas</h2>

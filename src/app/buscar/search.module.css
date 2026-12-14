@@ -17,6 +17,27 @@
 .modes a[aria-current] { background: var(--ink); color: var(--white); text-decoration: underline; text-underline-offset: .2em; }
 .modes a:focus-visible { outline-color: currentColor; outline-offset: -3px; }
 .context { color: var(--muted); font-size: .88rem; }
+.results, .filtersAside { min-width: 0; }
+.scopes { display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; border-bottom: 1px solid var(--line); margin-bottom: .95rem; }
+.scopes a { padding: .38rem 0; font-size: .87rem; text-decoration: none; border-bottom: 2px solid transparent; }
+.scopes a:hover { text-decoration: underline; }
+.scopes a[aria-current] { font-weight: 700; border-color: currentColor; }
+.filterToggle { display: none; }
+@media (max-width: 700px) {
+  .filterToggle {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    width: 100%;
+    min-height: 2.75rem;
+    background: var(--white);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    box-shadow: none;
+  }
+  .filterPanel { margin-top: .65rem; }
+  .filterPanel[data-open="false"] { display: none; }
+}
 .coverage { margin-top: .9rem; padding: 0; border: 0; }
 .coverage summary {
   display: flex;

@@ -5,6 +5,7 @@ import { migrate } from '../scripts/migrate';
 import { pool } from '../src/db/client';
 import { importBundle,setDefaultPublication,validateBundle } from '../src/domain/publication';
 import { searchGroupedLearnings } from '../src/domain/grouped-search';
+import { compareAligned } from '../src/domain/aligned-comparison';
 import { stateVersions } from '../src/domain/state-versions';
 import { cachedMatrixStateVersions, matrixDisciplines } from '../src/domain/matrix-versions-cache';
 import { publishVisibility } from '../src/domain/visibility';
@@ -72,6 +73,19 @@ test('matrix cache uses the same edition and classification as individual state 
  assert.equal((await cachedMatrixStateVersions(edition.id,['br-a'])).get('br-a'),indexed.get('br-a'));
  assert.notDeepEqual((await cachedMatrixStateVersions(bundle.id,['br-a'])).get('br-a'),indexed.get('br-a'));
  assert.deepEqual(await matrixDisciplines(edition.id,'EF'),{components:['Matemática'],areas:[]});
+});
+test('comparison query groups state versions before pagination and retains related wording', {skip:!allowed}, async () => {
+ const scope = {publication:bundle.id, stage:'EF', component:'componente:matematica', q:'frações'};
+ const first = await compareAligned({...scope, ufs:['SP','RJ'], limit:1});
+ assert.equal(first.summary.total, 1);
+ assert.equal(first.rows[0].national.code, 'EF69MA01');
+ assert.deepEqual(first.rows[0].cells.map(cell => cell.occurrences.map(occurrence => occurrence.item.id)), [['sp-a','sp-b'],['rj-a']]);
+ assert.equal(first.rows[0].cells[0].occurrences[0].source?.id, 'test-source-SP');
+ const next = await compareAligned({...scope, ufs:['RJ','SP'], limit:1, page:2});
+ assert.deepEqual(next.summary, first.summary);
+ assert.deepEqual(next.rows, []);
+ const narrow = await compareAligned({...scope, ufs:['SP','RJ'], year:'7'});
+ assert.equal(narrow.rows[0].cells[1].status, 'dados_insuficientes');
 });
 test('CSV neutralizes executable formulas and quotes without altering canonical JSON',()=>{assert.equal(csvCell('=SUM(1,2)'),`"'=SUM(1,2)"`);assert.equal(csvCell('a"b'),`"a""b"`);assert.equal(bundle.items[0].text,'Relações de proporção e números.');});
 test('real PostgreSQL contracts and filters',{skip:!allowed},async()=>{
@@ -212,6 +226,11 @@ test('national matrix excludes structural/legal records but includes explicitly 
  const edition={...bundle,id:'test-national-learning-matrix',items:[...bundle.items,object,act,competency]};await importBundle(edition,{makeDefault:true});
  const report=await analyses({publication:edition.id});assert.equal(report.data.unique_items,7);assert.equal(report.data.learning_items,5);assert.equal(report.data.structural_or_documentary_items,2);assert.equal(report.data.matrix.total,2);assert.deepEqual(new Set(report.data.matrix.rows.map(r=>r.national_item.id)),new Set(['br-a','br-competency']));assert.ok(report.data.matrix.learning_kinds_included.includes('competencia_geral'));const first=await analyses({publication:edition.id,limit:1});assert.match(String(first.data.matrix.next),/^\/api\/v1\/analises\?/);const second=await analyses({publication:edition.id,limit:1,page:2});assert.notEqual(first.data.matrix.rows[0].national_item.id,second.data.matrix.rows[0].national_item.id);
  const structural=await analyses({publication:edition.id,kind:'objeto_conhecimento'});assert.equal(structural.data.unique_items,1);assert.equal(structural.data.matrix.total,0);assert.match(structural.data.matrix.no_rows_reason??'',/estrutural ou documental/);
+ assert.equal((await searchLearnings({publication:edition.id,record_scope:'learning'})).total,5);
+ const documentary={publication:edition.id,record_scope:'documentary'} as const;
+ assert.deepEqual(new Set((await searchLearnings(documentary)).data.map(row=>row.id)),new Set([object.id,act.id]));
+ assert.equal((await analyses(documentary)).data.unique_items,2);
+ assert.equal(JSON.parse((await exportData(documentary)).data.content).export_manifest.matched_item_count,2);
 });
 
 test('SQL matrix and local cohorts include literal uncoded competencies/capacities while retaining non-learning documentary roles',{skip:!allowed},async()=>{

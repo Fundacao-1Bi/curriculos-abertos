@@ -7,7 +7,9 @@ export function FilterClear({href}:{href:string}) {
   if(event.defaultPrevented||event.button!==0||event.metaKey||event.ctrlKey||event.shiftKey||event.altKey)return;
   const form=event.currentTarget.closest('form');
   if(!form)return;
+  form.dispatchEvent(new Event('clear-curricular-facets'));
   for(const control of Array.from(form.elements)){
+   if(control.closest('[data-curricular-facets]'))continue;
    if(control instanceof HTMLInputElement){
     if(control.name==='publication')continue;
     if(control.type==='hidden'){control.disabled=true;continue;}
