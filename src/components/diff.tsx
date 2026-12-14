@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 export function TextDifference({ left, right }: { left: string; right: string }) {
   const first = left.split(/(\s+)/);
@@ -28,48 +28,50 @@ export function TextDifference({ left, right }: { left: string; right: string })
 interface ComparisonText { id: string; uf: string; code: string | null; text: string }
 
 export function TextDiffPicker({ items }: { items: ComparisonText[] }) {
-  const [pair, setPair] = useState<[string, string] | null>(null);
-  const [error, setError] = useState('');
-  const errorId = useId();
-  const secondSelect = useRef<HTMLSelectElement>(null);
+  const [leftId, setLeftId] = useState(items[0]?.id ?? '');
+  const left = items.find(item => item.id === leftId);
+  const otherItems = items.filter(item => item.uf !== left?.uf);
+  const [rightId, setRightId] = useState(() => otherItems[0]?.id ?? '');
+  const right = otherItems.find(item => item.id === rightId) ?? otherItems[0];
+  const [showDiff, setShowDiff] = useState(false);
   const resultHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
-    if (pair) resultHeading.current?.focus();
-    else if (error) secondSelect.current?.focus();
-  }, [pair, error]);
-  const first = items.find(item => item.id === pair?.[0]);
-  const second = items.find(item => item.id === pair?.[1]);
+    if (showDiff) resultHeading.current?.focus();
+  }, [showDiff]);
+
+  function options(choices: ComparisonText[]) {
+    return choices.map(item => <option key={item.id} value={item.id}>
+      {item.uf} · {item.code ?? 'Sem código'} · {item.text.slice(0, 75)}{item.text.length > 75 && '…'}
+    </option>);
+  }
+
   return <>
-    <form className="compare-controls" onChange={() => setError('')} onSubmit={event => {
+    <form className="compare-controls" onSubmit={event => {
       event.preventDefault();
-      const data = new FormData(event.currentTarget);
-      const left = String(data.get('left'));
-      const right = String(data.get('right'));
-      if (left === right) {
-        if (error) secondSelect.current?.focus();
-        setPair(null);
-        setError('Escolha dois textos diferentes.');
-        return;
-      }
-      setError('');
-      setPair([left, right]);
+      if (showDiff) resultHeading.current?.focus();
+      else setShowDiff(true);
     }}>
-      {['left', 'right'].map((name, index) => <label key={name}>{index === 0 ? 'Primeiro texto' : 'Segundo texto'}
-        <select name={name} defaultValue="" required ref={index === 1 ? secondSelect : undefined}
-          aria-invalid={index === 1 && error ? true : undefined}
-          aria-describedby={index === 1 && error ? errorId : undefined}>
-          <option value="">Escolha um texto</option>
-          {items.map(item => <option key={item.id} value={item.id}>
-            {item.uf} · {item.code ?? 'Sem código'} · {item.text.slice(0, 95)}{item.text.length > 95 && '…'}
-          </option>)}
+      <label>Primeiro texto
+        <select value={leftId} onChange={event => {
+          setLeftId(event.target.value);
+          setShowDiff(false);
+        }}>
+          {options(items)}
         </select>
-      </label>)}
-      <div className="filter-actions"><button type="submit">Destacar diferenças</button></div>
+      </label>
+      <label>Segundo texto
+        <select value={right?.id ?? ''} onChange={event => {
+          setRightId(event.target.value);
+          setShowDiff(false);
+        }}>
+          {options(otherItems)}
+        </select>
+      </label>
+      <div className="filter-actions"><button type="submit" disabled={!left || !right}>Destacar diferenças</button></div>
     </form>
-    {error && <p id={errorId} role="alert">{error}</p>}
-    {first && second && <section className="section">
-      <h3 ref={resultHeading} tabIndex={-1}>Comparação entre {first.uf} · {first.code ?? 'Sem código'} e {second.uf} · {second.code ?? 'Sem código'}</h3>
-      <TextDifference left={first.text} right={second.text} />
+    {showDiff && left && right && <section className="section">
+      <h4 ref={resultHeading} tabIndex={-1}>Comparação entre {left.uf} · {left.code ?? 'Sem código'} e {right.uf} · {right.code ?? 'Sem código'}</h4>
+      <TextDifference left={left.text} right={right.text} />
     </section>}
   </>;
 }

@@ -1,0 +1,97 @@
+.scope {
+  display: contents;
+}
+
+.picker {
+  display: grid;
+  min-width: 0;
+  gap: .4rem;
+  position: relative;
+}
+
+.inputWrap {
+  position: relative;
+}
+
+.inputWrap input {
+  min-width: 0;
+  padding-right: 2.35rem;
+}
+
+.clear {
+  position: absolute;
+  inset: .30rem .25rem .30rem auto;
+  background: transparent;
+  color: var(--ink);
+  border-color: transparent;
+  padding: 0 .57rem;
+  justify-content: center;
+  font-size: 1.25rem;
+  line-height: 1;
+}
+
+.clear:hover {
+  background: var(--pale);
+  color: var(--ink);
+}
+
+.options,
+.noOptions {
+  position: absolute;
+  z-index: 5;
+  inset: calc(100% + .22rem) 0 auto 0;
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-top: 2px solid var(--ink);
+  background: var(--white);
+  box-shadow: 0 5px 14px rgba(20, 60, 50, .12);
+  margin: 0;
+}
+
+.options {
+  list-style: none;
+  padding: .26rem;
+  max-height: 15rem;
+  overflow-y: auto;
+}
+
+.options:empty {
+  display: none;
+}
+
+.options li {
+  padding: .47rem .54rem;
+  cursor: pointer;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  font-size: .94rem;
+}
+
+.options li:hover,
+.options li.active {
+  background: var(--pale);
+}
+
+.options li[aria-selected="true"] {
+  font-weight: 700;
+  box-shadow: inset 2px 0 var(--ink);
+}
+
+.noOptions {
+  padding: .65rem;
+  font-size: .87rem;
+}
+
+.scopeNotice {
+  grid-column: 1 / -1;
+  font-size: .88rem;
+  color: var(--muted);
+}
+
+.scopeNotice:empty {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}

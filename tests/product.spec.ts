@@ -1,12 +1,22 @@
-import {test,expect} from '@playwright/test';
+import {test,expect,type Page} from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import {mkdir} from 'node:fs/promises';
 
 const pinned=(path:string)=>process.env.TEST_PUBLICATION?path+(path.includes('?')?'&':'?')+'publication='+encodeURIComponent(process.env.TEST_PUBLICATION):path;
 
+async function openSearchFilters(page:Page) {
+ const filters=page.getByRole('complementary',{name:'Filtros da busca'});
+ await expect(filters).toBeVisible();
+ const toggle=filters.getByRole('button',{name:/^Filtros(?: \(\d+\))?$/});
+ if(await toggle.isVisible()&&await toggle.getAttribute('aria-expanded')==='false')await toggle.click();
+}
+
 test('consulta integrada, fontes, 27 UFs, filtros, comparação e acessibilidade',async({page,request},testInfo)=>{
  const response=await request.get(pinned('/api/v1/aprendizagens?limit=2'));expect(response.ok()).toBeTruthy();const found=await response.json();test.info().annotations.push({type:'data-publication',description:found.publication});
- expect(found.data.length,'Jornada exige dados reais carregados').toBeGreaterThan(0);const item=found.data[0];
+ expect(found.data.length,'Jornada exige dados reais carregados').toBeGreaterThan(0);
+ const learningResponse=await request.get('/api/v1/aprendizagens?uf=BR&record_scope=learning&limit=1&publication='+encodeURIComponent(found.publication));
+ expect(learningResponse.ok()).toBeTruthy();const learnings=await learningResponse.json();
+ expect(learnings.data.length,'A busca inicial exige uma aprendizagem').toBeGreaterThan(0);const item=learnings.data[0];
  const publications=await request.get('/api/v1/publicacoes?publication='+encodeURIComponent(found.publication));expect(publications.ok()).toBeTruthy();
  const errors:string[]=[];page.on('pageerror',error=>errors.push(error.message));
  await page.goto('/?publication='+encodeURIComponent(found.publication));await expect(page.locator('h1')).toBeVisible();
@@ -24,15 +34,24 @@ test('consulta integrada, fontes, 27 UFs, filtros, comparação e acessibilidade
  await page.getByRole('combobox',{name:'UF 1',exact:true}).selectOption('SP');
  await page.getByRole('combobox',{name:'UF 2',exact:true}).selectOption('MG');
  await page.getByRole('button',{name:/Comparar currículos/}).click();
- await expect(page.locator('.compare-column')).toHaveCount(2);
+ const matrix=page.getByRole('table',{name:/Situação de cada referência da BNCC/});
+ await expect(matrix.getByRole('columnheader')).toHaveCount(3);
  await expect(page).toHaveURL(new RegExp('publication='+found.publication));
+ const reference=matrix.getByRole('button',{name:/Ler referência|Sem código/}).first();
+ await reference.click();
+ await expect(matrix.getByRole('heading',{name:/Enunciado da BNCC/})).toBeVisible();
+ const summary=page.getByRole('region',{name:'Referências no recorte'});
+ const before=await summary.getByText(/referências? BNCC analisadas?/).textContent();
+ const bar=summary.getByRole('link',{name:/Vínculos em|Sem vínculo identificado/}).first();
+ await bar.click();
+ await expect(page).toHaveURL(/presence=/);
+ await expect(summary.getByText(/referências? BNCC analisadas?/)).toHaveText(before??'');
  await page.getByRole('combobox',{name:'Terceira UF (opcional)',exact:true}).selectOption('PR');
  await page.getByRole('button',{name:/Comparar currículos/}).click();
- await expect(page.locator('.compare-column')).toHaveCount(3);
+ await expect(matrix.getByRole('columnheader')).toHaveCount(4);
  if (testInfo.project.name === 'mobile') {
   await page.setViewportSize({ width: 320, height: 800 });
-  const columns = page.locator('.compare-column');
-  for (const column of await columns.all()) {
+  for (const column of await matrix.getByRole('columnheader').all()) {
    const bounds = await column.boundingBox();
    expect(bounds).not.toBeNull();
    expect(bounds!.x).toBeGreaterThanOrEqual(0);
@@ -111,6 +130,7 @@ test('J01 estrutura documental: navegar até filhos e evidência sem conhecer c�
  await expect(entry).toHaveAttribute('open','');
  await entry.locator('a[href^="/buscar?"]').first().click();
  await expect(page).toHaveURL(/parent_id=/);await expect(page.locator('.learning-list')).toBeVisible();
+ await openSearchFilters(page);
  await page.getByRole('button',{name:'Aplicar filtros'}).click();
  await expect(page).toHaveURL(new RegExp('parent_id='+encodeURIComponent(node.id)));
  await expect(page.locator('.learning-list')).toBeVisible();
@@ -146,4 +166,34 @@ test('J02 ficha preserva relações ao chegar de uma página posterior da busca'
  expect(detail.data).toContainEqual(expect.objectContaining({id:relation.id,method:relation.method}));
  await page.getByRole('link',{name:/Voltar à busca/}).click();
  await expect(page).toHaveURL(/\/buscar\?/);expect(new URL(page.url()).searchParams.get('page')).toBe('2');
+});
+
+test('filtros pesquisáveis preservam a seleção na URL e acompanham a etapa',async({page})=>{
+ await page.goto(pinned('/buscar?uf=BR&stage=EF'));
+ await openSearchFilters(page);
+ const component=page.getByRole('combobox',{name:'Componente',exact:true});
+ await component.fill('portugues');
+ await expect(page.getByRole('option',{name:'Língua Portuguesa',exact:true})).toBeVisible();
+ await component.press('Enter');
+ await expect(component).toHaveValue('Língua Portuguesa');
+ await page.getByRole('button',{name:'Aplicar filtros'}).click();
+ await expect.poll(()=>new URL(page.url()).searchParams.get('component')).toBe('componente:lingua-portuguesa');
+ await expect(page.locator('.learning-list')).toBeVisible();
+ await openSearchFilters(page);
+ await expect(component).toHaveValue('Língua Portuguesa');
+
+ await page.getByRole('combobox',{name:'Etapa',exact:true}).selectOption('EI');
+ await expect(page.getByRole('combobox',{name:'Ano escolar',exact:true})).toHaveCount(0);
+ await expect(page.getByRole('combobox',{name:'Faixa etária',exact:true})).toBeVisible();
+ await expect(page.getByText('O novo recorte removeu a seleção de Língua Portuguesa.')).toBeVisible();
+ const field=page.getByRole('combobox',{name:'Campo de experiência',exact:true});
+ await field.fill('escuta');
+ await expect(page.getByRole('option',{name:'Escuta, fala, pensamento e imaginação',exact:true})).toBeVisible();
+ await field.press('Escape');
+ await expect(field).toHaveValue('');
+ await field.fill('escuta');
+ await field.press('Enter');
+ await page.getByRole('button',{name:'Aplicar filtros'}).click();
+ await expect.poll(()=>new URL(page.url()).searchParams.get('component')).toBe('campo:escuta-fala-pensamento-e-imaginacao');
+ await expect(page.locator('.learning-list')).toBeVisible();
 });

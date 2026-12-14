@@ -5,6 +5,8 @@ import { Suspense } from 'react';
 import { analysisItemCounts, analysisRelationCounts, boundedQuery, coverage, nationalMatrix, resolvePublication, searchLearnings } from '@/domain/service';
 import { cachedMatrixStateVersions, matrixDisciplines } from '@/domain/matrix-versions-cache';
 import { normalize } from '@/domain/normalize';
+import { listFacetOptions } from '@/domain/facet-options';
+import { CatalogueScope, comparisonHref } from '@/components/catalogue-scope';
 import { ExportButton, PrintButton, ShareButton } from '@/components/actions';
 import { MAX_PAGE, UFS, type Query, type UF } from '@/shared/contracts';
 import { AnalysisFilterNavigation, AnalysisResultRegion, MatrixNavigationLink } from './analysis-navigation';
@@ -221,6 +223,16 @@ async function CoverageDetails({ query }: { query: EditionQuery }) {
   </details> : <p className="muted">A edição não detalha a cobertura para esta seleção.</p>;
 }
 
+async function AnalysisScope({ query }: { query: EditionQuery }) {
+  const options = await listFacetOptions(query.publication);
+  return <>
+    <AnalysisFilterNavigation scope="page">
+      <Filters action="/analises" query={query} facetOptions={options} compact />
+    </AnalysisFilterNavigation>
+    <CatalogueScope path="/analises" query={query} options={options} />
+  </>;
+}
+
 export default async function Analyses({ searchParams }: { searchParams: SearchParams }) {
   const { matriz, matriz_disciplina, matriz_limite, matriz_pagina, page: legacyPage, limit: legacyLimit, ...query } = await queryFrom(searchParams);
   boundedQuery({ ...query, page: legacyPage, limit: legacyLimit });
@@ -239,7 +251,10 @@ export default async function Analyses({ searchParams }: { searchParams: SearchP
       <h1>Dados do catálogo</h1>
       <p className="lead">Consulte a distribuição dos registros curriculares e os vínculos com a Base Nacional Comum Curricular (BNCC).</p>
     </header>
-    <AnalysisFilterNavigation scope="page"><Filters action="/analises" query={fixed} compact /></AnalysisFilterNavigation>
+    <Suspense fallback={<AnalysisLoadingNotice>Carregando os filtros…</AnalysisLoadingNotice>}>
+      <AnalysisScope query={fixed} />
+    </Suspense>
+    <p><Link href={comparisonHref(fixed)}>Comparar este recorte</Link></p>
     <section className="section" aria-label="Distribuição dos registros">
       <AnalysisResultRegion scope="page">
         <Suspense fallback={<AnalysisChartsSkeleton />}>

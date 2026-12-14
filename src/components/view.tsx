@@ -4,6 +4,8 @@ import {sourceDate} from '@/shared/dates';
 import {learningCodeLabel} from '@/shared/learning-code';
 import {filterFormKey} from '@/shared/filter-form';
 import {FilterClear} from '@/components/filter-clear';
+import {FilterScopeFields} from '@/components/facet-fields';
+import type {FacetOptions} from '@/shared/curricular-facets';
 import type { Query, Learning, Source } from '@/shared/contracts';
 import { UFS, paginationLimit } from '@/shared/contracts';
 
@@ -41,13 +43,14 @@ export function Empty({children='Tente outro termo ou retire um dos filtros.',pu
 }
 export function Badge({children}:{children:React.ReactNode}) { return <span className="badge">{children}</span>; }
 
-const additionalFilters = ['curriculum', 'edition', 'area', 'kind', 'age_group', 'age_months', 'relation_type', 'origin', 'pedagogical_review_status'];
-export function Filters({ query, action = '/buscar', compact = false, kinds = [] }: {
- query: Query; action?: string; compact?: boolean; kinds?: string[];
+const additionalFilters = ['curriculum', 'edition', 'kind', 'relation_type', 'origin', 'pedagogical_review_status'];
+export function Filters({ query, action = '/buscar', compact = false, kinds = [], facetOptions }: {
+ query: Query; action?: string; compact?: boolean; kinds?: string[]; facetOptions?: FacetOptions;
 }) {
- const hidden = ['parent_id', 'source_id', 'national_id', 'period', 'technical_validation_status', 'publication_status'];
+ const hidden = ['parent_id', 'source_id', 'national_id', 'period', 'technical_validation_status', 'publication_status', 'record_scope'];
  if (action === '/buscar' && query.exibir === 'registros') hidden.push('exibir');
- if (compact) hidden.push(...additionalFilters);
+ const advanced = facetOptions ? additionalFilters : [...additionalFilters, 'area', 'age_group', 'age_months'];
+ if (compact) hidden.push(...advanced);
  const includeUnknown = query.include_unknown_positions === true || query.include_unknown_positions === 'true';
  const ageControls = <label className="checkbox-label">
   <input type="checkbox" name="include_unknown_positions" value="true" defaultChecked={includeUnknown} />
@@ -58,6 +61,7 @@ export function Filters({ query, action = '/buscar', compact = false, kinds = []
   {hidden.map(key => query[key] ? <input key={key} type="hidden" name={key} value={String(query[key])} /> : null)}
   {Boolean(query.parent_id) && <p className="muted">Exibindo registros de uma seção do documento. <Link href={url('/aprendizagens/' + encodeURIComponent(String(query.parent_id)), { publication: query.publication })}>Consultar seção do documento</Link></p>}
   <label className="search-field">Código, trecho ou tema<input type="search" name="q" defaultValue={query.q} /></label>
+  {facetOptions ? <FilterScopeFields options={facetOptions} query={query} /> : <>
   <label>Estado ou BNCC<select name="uf" defaultValue={query.uf ?? ''}>
    <option value="">Todos</option><option value="BR">BNCC</option>
    {Object.entries(UFS).sort((a, b) => a[1].localeCompare(b[1], 'pt-BR')).map(([uf, name]) => <option key={uf} value={uf}>{name} ({uf})</option>)}
@@ -67,15 +71,18 @@ export function Filters({ query, action = '/buscar', compact = false, kinds = []
   </select></label>
   <label>Componente ou campo de experiência<input name="component" defaultValue={query.component} placeholder="Ex.: Matemática" /></label>
   <label>Ano escolar (por exemplo, 6 ou 6-9)<input name="year" defaultValue={query.year} /></label>
-  {compact ? ageControls : <details className="advanced-filters" open={additionalFilters.some(key => Boolean(query[key])) || includeUnknown}>
+  </>}
+  {compact ? ageControls : <details className="advanced-filters" open={advanced.some(key => Boolean(query[key])) || includeUnknown}>
    <summary>Mais filtros</summary>
    <div>
-    <label>Área do conhecimento<input name="area" defaultValue={string(query.area, '')} /></label>
+    {!facetOptions && <label>Área do conhecimento<input name="area" defaultValue={string(query.area, '')} /></label>}
     <label>Tipo de registro<select name="kind" defaultValue={string(query.kind, '')}><option value="">Todos os tipos</option>
      {[...new Set([...kinds, ...(query.kind ? [String(query.kind)] : [])])].map(value => <option key={value} value={value}>{label(value)}</option>)}
     </select></label>
-    <label>Grupo etário<input name="age_group" defaultValue={query.age_group} /></label>
-    <label>Idade em meses (por exemplo, 0-6 ou 18)<input name="age_months" defaultValue={query.age_months} /></label>
+    {!facetOptions && <>
+     <label>Grupo etário<input name="age_group" defaultValue={query.age_group} /></label>
+     <label>Idade em meses (por exemplo, 0-6 ou 18)<input name="age_months" defaultValue={query.age_months} /></label>
+    </>}
     {ageControls}
     <label>Edição do documento<input name="edition" defaultValue={query.edition} /></label>
     <label>Currículo<input name="curriculum" defaultValue={query.curriculum} /></label>
